@@ -18,7 +18,7 @@ export class Portrait {
   }
   /** Shows a species; null leaves only the water. hero uses the player's own close-up model. */
   set(key, { hero = false, size = 1 } = {}) {
-    if (this.key === key && this.hero === hero) return; this.batch?.dispose(); if (this.sp && !this.hero) dropSkin(this.sp); this.batch = null; this.key = key; this.hero = hero; this.fade = 0; if (!key) return;
+    if (this.key === key && this.hero === hero) return; this.batch?.dispose(); if (this.sp && !this.hero) dropSkin(this.sp, true); this.batch = null; this.key = key; this.hero = hero; this.fade = 0; if (!key) return;
     const sp = this.sp = { ...SPECIES[key] }; this.batch = new CreatureBatch(this.scene, sp, 1, { hero, quick: true, fine: true }); const mine = this.batch; if (mine.quick) setTimeout(() => refine(mine, () => this.batch === mine), 260); this.batch.near = 1e9; this.L = sp.L * size; const p = this.batch.lods[0].g.attributes.position.array, b = [9, -9, 9, -9, 9, -9]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { b[k * 2] = Math.min(b[k * 2], p[i + k]); b[k * 2 + 1] = Math.max(b[k * 2 + 1], p[i + k]); }
     const [w, h, l] = [b[1] - b[0], b[3] - b[2], b[5] - b[4]]; this.dim = { w, h, l, cy: (b[2] + b[3]) / 2, cz: (b[4] + b[5]) / 2 }; this.up = sp.an.m === 'jelly'; this.el = this.up ? 4 : sp.an.m === 'crab' ? 26 : sp.b === 'flat' || /Ray$/.test(key) || (w > h * 2.1 && w > l * .55) ? 32 : 7; this.yaw = this.up ? 0 : -.62; this.zoom = 1;
   }

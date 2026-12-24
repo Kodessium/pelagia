@@ -9,13 +9,13 @@ export class Touch {
   constructor(game) { this.g = game; this.mine = []; this.cams = []; this.hits = []; this.cool = 0; this.sea = new THREE.Vector3(); }
   /** Everything solid within r of a point, except the seabed. */
   #gather(p, r, L, animals) {
-    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); g.ice?.solids(p, r, L);
+    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); if (animals && g.shark.over && L.length) { if (g.shark.air) { const v = g.shark.over, i = L.findIndex(e => e.v === v); if (i >= 0) L.splice(i, 1); } else g.shark.over = null; } /* a leap that clears a boat */ g.ice?.solids(p, r, L);
     if (animals) { const P = g.shark; for (const q of g.fauna.groups) { if (!q.list || q.sleep > 0 || q.sp.L < max(.4, P.L * .14) || q.sp.trans || SOFT.test(q.sp.b)) continue; for (const a of q.list) { if (a.fly || BUSY.test(a.st) || hypot(a.x - p.x, a.y - p.y, a.z - p.z) > a.L * .55 + r) continue; let c = chains.get(q.sp.key); if (!c) { const m = q.batch?.lods.at(-1).g; if (!m) continue; chains.set(q.sp.key, c = chain(m, TUBE)); } const w = a.L ** 3 / (a.L ** 3 + P.L ** 3); L.push({ by: 'animal', a, c, w, reach: a.L * .6, x: a.x, y: a.y, z: a.z }); } } }
     return L;
   }
   /** Distance from a point to one solid; N points out of it. */
-  #test(e, x, y, z) {
-    if (e.by !== 'animal') return e.test(x, y, z, N); const a = e.a, L = a.L; let b = 1e9; for (const q of e.c) { const cx = a.x + a.fx * q.z * L + a.fz * q.x * L, cy = a.y + a.fy * q.z * L + q.y * L, cz = a.z + a.fz * q.z * L - a.fx * q.x * L, d = hypot(x - cx, y - cy, z - cz), s = d - q.r * L; if (s < b) { b = s; const m = d || 1; N.x = (x - cx) / m; N.y = (y - cy) / m; N.z = (z - cz) / m; } } return b;
+  #test(e, x, y, z, wall) {
+    if (e.by !== 'animal') return e.test(x, y, z, N, wall); const a = e.a, L = a.L; let b = 1e9; for (const q of e.c) { const cx = a.x + a.fx * q.z * L + a.fz * q.x * L, cy = a.y + a.fy * q.z * L + q.y * L, cz = a.z + a.fz * q.z * L - a.fx * q.x * L, d = hypot(x - cx, y - cy, z - cz), s = d - q.r * L; if (s < b) { b = s; const m = d || 1; N.x = (x - cx) / m; N.y = (y - cy) / m; N.z = (z - cz) / m; } } return b;
   }
   /** Water too thin to carry the body: no way further up the beach, and whatever lands on it slides back to the sea. */
   #shore(s, dt) {
@@ -32,7 +32,7 @@ export class Touch {
       for (const b of B) {
         const t = .5 - b.z, q = max(t - .2, 0), bx = b.x + s.bend * .8 * q * q + sin(s.phase - t * an.k) * t * t * .058 * s.amp * an.amp, r = max(b.r * L, b.m ?? 0), w = 1 + 12 * b.z * b.z; let x = p.x + (R.x * bx + Up.x * b.y + F.x * b.z) * L, y = p.y + (R.y * bx + Up.y * b.y + F.y * b.z) * L, z = p.z + (R.z * bx + Up.z * b.y + F.z * b.z) * L;
         for (let i = -1; i < near.length; i++) {
-          const e = i < 0 ? null : near[i]; if (e && hypot(x - e.x, y - e.y, z - e.z) > e.reach + r) continue; const d = e ? r - this.#test(e, x, y, z) : T.press(x, y, z, r, N); if (d < .002) continue; any = true;
+          const e = i < 0 ? null : near[i]; if (e && hypot(x - e.x, y - e.y, z - e.z) > e.reach + r) continue; const d = e ? r - this.#test(e, x, y, z, s.air && !(b.z > .16 && s.grip)) : T.press(x, y, z, r, N); if (d < .002) continue; any = true;
           let c = min(lim, max(d - r * .12, d * k0)) * b.k; if (e?.a) { const m = c * (1 - e.w); e.a.x -= N.x * m; e.a.y -= N.y * m; e.a.z -= N.z * m; c *= e.w; } p.x += N.x * c / w; p.y += N.y * c / w; p.z += N.z * c / w; x += N.x * c; y += N.y * c; z += N.z * c;
           const f = N.x * F.x + N.y * F.y + N.z * F.z, a = 12 * b.z * c / (w * L); F.x += (N.x - F.x * f) * a; F.y += (N.y - F.y * f) * a; F.z += (N.z - F.z * f) * a; F.normalize(); if (!it) hits.push({ x: N.x, y: N.y, z: N.z, px: x - N.x * r, py: y - N.y * r, pz: z - N.z * r, b, e, by: e?.by ?? 'rock' });
         }
@@ -42,7 +42,7 @@ export class Touch {
     this.cool -= dt; if (!hits.length) return; const c = hypot(F.x, F.z), yw = atan2(-F.x, -F.z); s.pitch = clamp(asin(clamp(F.y, -1, 1)), -1.45, 1.45); if (c > .15) s.yaw += atan2(sin(yw - s.yaw), cos(yw - s.yaw)); s.forward(s.f);
     // What is left of the speed: none of it into the surface, and a blunt hit with the snout stops the shark.
     const v = s.vel; let stop = 0, hard = 0, who = null; for (const h of hits) { if (h.b.k < 1) continue; const give = h.e?.a ? h.e.w : 1, vn = v.x * h.x + v.y * h.y + v.z * h.z; if (vn < 0) { if (-vn * give > hard) { hard = -vn * give; who = h; } v.x -= h.x * vn * give; v.y -= h.y * vn * give; v.z -= h.z * vn * give; } if (h.b.z > .1) stop = max(stop, -(s.f.x * h.x + s.f.y * h.y + s.f.z * h.z) * give); }
-    if (free) return; s.speed *= 1 - min(1, max(0, stop) ** 2 * dt * 7); if (hard > 2.6 && this.cool <= 0 && who) { this.cool = .6; s.bump = { v: hard, by: who.by, e: who.e, x: who.px, y: who.py, z: who.pz }; }
+    if (free) return; const dk = s.air && p.y > s.wave + .1 && hits.find(h => h.e?.v)?.e.v; if (dk) { /* against a boat: it slides off, away from the hull */ const c = cos(dk.yaw), q = sin(dk.yaw), k = (p.x - dk.x) * c - (p.z - dk.z) * q < 0 ? -1 : 1, o = (v.x * c - v.z * q) * k; if (o < 5) { const a = 22 * dt * k; v.x += a * c; v.z -= a * q; } } s.speed *= 1 - min(1, max(0, stop) ** 2 * dt * 7); if (hard > 2.6 && this.cool <= 0 && who) { this.cool = .6; s.bump = { v: hard, by: who.by, e: who.e, x: who.px, y: who.py, z: who.pz }; }
   }
   /** Settles a shark that was just placed, before anyone sees it. */
   settle(s) { this.solve(s, 1 / 60, true); s.vel.set(0, 0, 0); this.sea.copy(s.pos); }

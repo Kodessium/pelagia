@@ -4,7 +4,7 @@ Be a shark in the real oceans of Earth. A 3D open-world game that runs in the br
 
 **Play: https://kodessium.github.io/pelagia/**
 
-Use a current version of Chrome or Edge with hardware acceleration on. It runs on WebGPU and falls back to WebGL 2, so Firefox and Safari should work, but they have not been tested. The first visit downloads about 35 MB. If it runs slowly, choose a lower quality in the settings.
+Use a current version of Chrome or Edge with hardware acceleration on. It runs on WebGPU and falls back to WebGL 2, so Firefox and Safari should work, but they have not been tested. The first visit downloads about 40 MB, and a little more as you zoom in on the globe. If it runs slowly, choose a lower quality in the settings.
 
 ## Controls
 
@@ -28,11 +28,14 @@ Gamepads and touch screens work too, but have had little testing.
 ## What is in it
 
 - 28 dive regions and any other sea on the globe, with the real sea floor, water temperature and currents.
-- 16 playable sharks that grow as you live, and sea life limited to the species found in each region and depth.
-- A species catalogue: 235 animals in 3D with their real size, weight, depth, lifespan, food, range and conservation status, where to meet them, and which ones you have met.
-- Three profiles with levels and milestones, automatic and manual checkpoints, and saves you can download and load on another computer. Everything stays in your browser.
+- 19 playable sharks that grow as you live, and sea life limited to the species found in each region and depth.
+- You can bite anything, and leap at people who stand at the edge of a boat.
+- A species catalogue: 441 animals in 3D with their real size, weight, depth, lifespan, food, range and conservation status, where to meet them, and which ones you have met.
+- A profile page with your whole life in numbers, a map of the seas you have visited, and 20 badges in 74 steps.
+- Three profiles with levels, automatic and manual checkpoints, and saves you can download and load on another computer. Everything stays in your browser.
 - Working boats and ships with crew, guests and divers who react to you.
-- Weather, day and night, sonar, electric sense, missions and orcas that hunt you.
+- Bigger sharks, orcas and other predators that attack you, and shark hunters with harpoons to escape from.
+- Weather, day and night, sonar, electric sense and missions.
 
 ## Run it yourself
 
@@ -52,6 +55,8 @@ Useful address options: `?r=<region>` starts in a region, `?tier=ultra|high|medi
 | Sea floor and land relief | NOAA NCEI ETOPO1 and coastal relief models | Public domain |
 | Water temperature | NOAA PSL, OISST v2 climatology | Public domain |
 | Currents | NOAA PSL, GODAS climatology | Public domain |
+| The globe: land and sea floor, city lights | NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (July 2004, R. Stöckli) and Black Marble 2016 | Public domain |
+| The globe: clouds | NASA GIBS, VIIRS on Suomi NPP, 23 and 24 September 2022 | Public domain |
 | Sea floor textures | [Poly Haven](https://polyhaven.com) | CC0 |
 | People | [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) | MIT, see `public/people/LICENSE.txt` |
 | Species measurements | [FishBase](https://www.fishbase.org) and [SeaLifeBase](https://www.sealifebase.org), v25.04 | CC BY-NC |
