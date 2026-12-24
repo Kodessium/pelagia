@@ -42,7 +42,7 @@ export class Missions {
   // storm wreckage sinking through the surface layer
   #debris(dt, g) {
     const P = g.W.player, L = this.deb; if (g.W.stormK > .6 && L.length < 9 && rnd() < dt * .55 && P.y > -40) { const a = rnd() * 6.28, r = rr(3, 24); L.push({ x: P.x + C(a) * r + P.vx * 2, y: 1.5, z: P.z + S(a) * r + P.vz * 2, v: rr(1.5, 3.4), s: rr(.5, 1.5), rx: rr(-1, 1), rz: rr(-1, 1), k: rnd() * 3 | 0, hit: 0, in: 0 }); }
-    for (let i = L.length - 1; i >= 0; i--) { const d = L[i]; d.y -= d.v * dt; d.x += g.W.cur.x * dt; d.z += g.W.cur.z * dt; if (!d.in && d.y < g.W.wave(d.x, d.z)) { d.in = 1; g.W.splash(d.x, 0, d.z, 5, d.s * 2); } if (d.in && rnd() < dt * 9) g.fx.burst(K.bubble, d.x, d.y, d.z, 2, { spread: d.s * .3, jit: .2, size: .015, life: 2.5 }); if (!d.hit && hypot(d.x - P.x, d.y - P.y, d.z - P.z) < d.s * .7 + P.L * .16) { d.hit = 1; g.hurt(.12, 'debris'); g.sound('thud', d.x, d.y, d.z, 1); } if (d.y < Math.max(g.terrain.ground(d.x, d.z), -60)) L.splice(i, 1); } g.wreck?.draw(L, g.time);
+    for (let i = L.length - 1; i >= 0; i--) { const d = L[i]; d.y -= d.v * dt; d.x += g.W.cur.x * dt; d.z += g.W.cur.z * dt; if (!d.in && d.y < g.W.wave(d.x, d.z)) { d.in = 1; g.W.splash(d.x, 0, d.z, 5, d.s * 2); } if (d.in && rnd() < dt * 9) g.fx.burst(K.bubble, d.x, d.y, d.z, 2, { spread: d.s * .3, jit: .2, size: .015, life: 2.5 }); if (g.touch.off(d, d.s * .55) && !d.hit) { d.hit = 1; g.hurt(.12, 'debris'); g.sound('thud', d.x, d.y, d.z, 1); } if (d.y < Math.max(g.terrain.ground(d.x, d.z), -60)) L.splice(i, 1); } g.wreck?.draw(L, g.time);
   }
   rebase(dx, dz) { for (const p of this.cur?.pts ?? []) { p.x += dx; p.z += dz; } for (const d of this.deb) { d.x += dx; d.z += dz; } }
 }

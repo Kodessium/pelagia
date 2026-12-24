@@ -37,19 +37,20 @@ First-person shark life-sim on a real-data planet ocean. Three.js r188 WebGPU + 
 - [x] Profiles, levels, milestones, checkpoints, save files (`src/game/save.js`, localStorage `pelagia.v2`; the old `pelagia.save.v1` is adopted once and kept)
 - [x] Species catalogue (`Species` tab, facts in `src/data/facts.js`): 235 animals, search, filters by group, sea and met or not, arrow keys, also while paused. `SAME` in `species.js` maps the second giant trevally onto the first. Remoras and pilotfish can now be logged
 - [x] Fish models: full tails, fan-shaped side fins, arc-shaped scales
-- [x] Close-up shark skins: a quick 512 px skin first, the full one painted in slices (`refine` in `creatures.js`), freed after three others (GPU memory 474 MB down to about 180 MB)
+- [x] Close-up shark skins: a quick 512 px skin first, the full one painted on the other cores (`refine` and `warm` in `creatures.js`), freed after three others (GPU memory 474 MB down to about 180 MB)
 - [x] Checked on the production build: 28 of 28 regions without errors, frame time level with the published version, catalogue at 390x760, 1180x600, 1280x800, 1440x860, 2560x1440 and on WebGL 2
-
-## Ideas for later
-- The first dive after loading the page takes long (10 to 25 s on the test laptop) because skins and shaders are made on the main thread; it was so before too
+- [x] Solid world: the shark's whole body and fins touch the seabed, corals, rocks, boats, ice and big animals (`src/player/touch.js`, shapes in `src/world/solid.js`). Before, only one point of the body was tested and it sank up to 2.2 m into the bottom; now at most a few centimetres (0.14 m in one case, a sprint head-on into a coral tip). Soft plants bend aside, kelp bows round the body, the cameras stay out of rock, and a shark cannot swim up a beach
+- [x] First dive about 3 s instead of 18 to 24 s, later ones 1 to 2 s instead of 5: shaders are built side by side (`#parallel` in `src/core/stage.js`), skins and boats on the other processor cores (`src/core/workshop.js`), started from the menu as soon as a region is chosen (`Game.prepare`), terrain requested first. If the workers cannot load, the main thread does the work (about 6 s)
+- [x] Animals that never showed up: orca pods, clownfish, lone hunters (barracuda, wahoo, blue marlin, swordfish) and dolphin pods that picked a brand new boat had a place that was not a number, so they were invisible. Checked with `live()` in all 28 regions; orca hunts now really happen
+- [x] Checked on the production build: 28 of 28 regions (`tour()`), frame time level with the published version, WebGL 2, low quality, all ten missions, hunting, breaching, a rival's attack, checkpoint, any-sea dives
 
 ## Not tested yet
 - Real phones, tablets and gamepads (touch was only simulated in a desktop browser)
 - Firefox and Safari; GPUs other than the RTX 5070 Laptop
 - Sound was measured, not listened to: the mix may need tuning by ear
-- Play sessions longer than a few minutes; orca hunts were started by the test, not met naturally
+- Play sessions longer than a few minutes; orca hunts were started by the test, not met naturally, and their strength (up to three hits of about a quarter of your health) was not tuned by play
 
 ## Notes
 - `?r=<regionId>` picks a region, `?tier=ultra|high|medium|low`, `?webgl` forces the WebGL 2 path.
 - `&timer` with `?debug` keeps the game drawing while the tab is hidden; `await prep()` then `fleet`, `boat`, `folk`, `zoo`, `cost` for looking at models and measuring.
-- `?debug` adds console helpers: `go(id,{s,d,h,w})`, `mis(missionId)`, `hunt(sec)`, `breach()`, `hear([...])`, `sheet([...ids])`, `stat()`. Run long ones without await and read `window.RES`/`ROWS`; the page reloads on every source edit.
+- `?debug` adds console helpers: `go(id,{s,d,h,w})`, `mis(missionId)`, `hunt(sec)`, `breach()`, `hear([...])`, `sheet([...ids])`, `stat()`, `prof(id)` (what a first dive waits for; only right after loading the page), `clip('low'|'wall', sec, fast)` (how deep the body goes into things), `tour()` (both in every region, read `TOUR`), `live()` (animals whose place is not a number, read `LIVE`). Run long ones without await and read `window.RES`/`ROWS`; the page reloads on every source edit.

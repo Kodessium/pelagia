@@ -2,20 +2,28 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, uniform, texture, uv, float, vec2, vec3, vec4, sin, cos, abs, sign, max, min, mix, pow, dot, cross, normalize, smoothstep, step, fract, floor, length, select, clamp, positionGeometry, normalGeometry, normalLocal, positionWorld, cameraPosition, varyingProperty, exp } from 'three/tsl';
 import { U, tex, lit } from '../world/optics.js';
-import { baking, reliefing, now, rgb } from './skin.js';
+import { painting, shaping, skinMap, rgb } from './skin.js';
+import { job } from '../core/workshop.js';
 const skins = new Map(), held = new Map(), idle = []; // baked once per species; close-up skins nobody uses are let go after a few others
-const relieved = (sp, hero) => !!(sp.g.plan && (hero || sp.L > 1)), make = function* (sp, W, sk) { return [yield* baking(sp, W, sk), sk ? yield* reliefing(sp, W) : null]; }, free = id => { for (const t of skins.get(id) ?? []) t?.dispose(); skins.delete(id); };
+const relieved = (sp, hero) => !!(sp.g.plan && (hero || sp.L > 1)), make = (sp, W, sk) => [skinMap(painting(sp, W, sk), W, true, sk), sk ? skinMap(shaping(sp, W), W, false) : null], due = new Map(), free = id => { for (const t of skins.get(id) ?? []) t?.dispose(); skins.delete(id); };
 const sizeOf = (sp, hero) => hero ? HERO.size : sp.g.plan && sp.L > 1 ? 1024 : sp.L > 2 ? 512 : 256;
 /** Frees a skin that only a menu picture used. */
 export function dropSkin(sp) { const id = sp.key + sizeOf(sp, false); if (!(held.get(id) > 0)) free(id); }
-/** Paints the full close-up skin of a batch that began with a quick one, a few milliseconds per frame. Stops when live() says no. */
+/** Paints the skin of a species on the other cores. Once it resolves, new batches of that species start at once. */
+export function warm(sp, hero = false) {
+  const W = sizeOf(sp, hero), id = sp.key + W; if (skins.has(id)) return Promise.resolve(); if (due.has(id)) return due.get(id); const sk = relieved(sp, hero), n = W >= 2048 ? 6 : W >= 1024 ? 3 : 1, H = W / 2, row = i => Math.round(H * i / n);
+  const p = Promise.all([sk ? job({ k: 'relief', key: sp.key, W }) : null, ...Array.from({ length: n }, (_, i) => job({ k: 'skin', key: sp.key, W, hd: sk, y0: row(i), y1: row(i + 1) }))]).then(([r, ...q]) => { due.delete(id); if (skins.has(id)) return; let d = q[0]; if (n > 1) { d = new Uint8Array(W * H * 4); q.forEach((b, i) => d.set(b, row(i) * W * 4)); } skins.set(id, [skinMap(d, W, true, sk), r && skinMap(r, W, false)]); if (hero && !(held.get(id) > 0)) rest(id); }, () => { due.delete(id); });
+  due.set(id, p); return p;
+}
+const rest = id => { idle.push(id); if (idle.length > 3) free(idle.shift()); };
+/** Swaps the full skin into a batch that began with a quick one, if live() still says yes when it is ready. */
 export async function refine(batch, live) {
-  const g = make(batch.sp, HERO.size, true); for (;;) { await new Promise(f => requestAnimationFrame(f)); if (!live()) return; const t = performance.now(); while (performance.now() - t < 10) { const r = g.next(); if (r.done) { if (skins.has(batch.id)) r.value.forEach(x => x.dispose()); else skins.set(batch.id, r.value); batch.mat.userData.swap(skins.get(batch.id)); batch.quick.forEach(x => x.dispose()); batch.quick = null; return; } } }
+  await warm(batch.sp, batch.hero); const s = skins.get(batch.id); if (!live()) { if (!batch.hero) dropSkin(batch.sp); return; } if (!s) return; batch.mat.userData.swap(s); batch.quick.forEach(x => x?.dispose()); batch.quick = null;
 }
 const lin = h => { const c = new THREE.Color().setRGB(...rgb(h), THREE.SRGBColorSpace); return vec3(c.r, c.g, c.b); };
 export const HERO = { size: 2048 };
 export function creatureMaterial(sp, hero = false, quick = null) {
-  const m = new THREE.MeshBasicNodeMaterial(); m.name = 'life:' + sp.key; m.side = THREE.DoubleSide; const an = sp.an, sk = relieved(sp, hero), W = sizeOf(sp, hero), id = sp.key + W; if (!quick && !skins.has(id)) skins.set(id, now(make(sp, W, sk))); let [map, rel] = quick ?? skins.get(id);
+  const m = new THREE.MeshBasicNodeMaterial(); m.name = 'life:' + sp.key; m.side = THREE.DoubleSide; const an = sp.an, sk = relieved(sp, hero), W = sizeOf(sp, hero), id = sp.key + W; if (!quick && !skins.has(id)) skins.set(id, make(sp, W, sk)); let [map, rel] = quick ?? skins.get(id);
   const used = [], tm = q => { const t = texture(map, q); used.push([t, 0]); return t; }, tr = q => { const t = texture(rel, q); used.push([t, 1]); return t; }; m.userData.swap = s => { [map, rel] = s; for (const [t, i] of used) t.value = s[i]; };
   const iA = attribute('iA', 'vec4'), iB = attribute('iB', 'vec4'), iC = attribute('iC', 'vec4'), iD = attribute('iD', 'vec4'), fx = attribute('aFx', 'vec4');
   const vN = varyingProperty('vec3', 'vN'), vF = varyingProperty('vec3', 'vF'), vX = varyingProperty('vec4', 'vX'), vD = varyingProperty('vec4', 'vD'), vT = varyingProperty('float', 'vT');
@@ -65,7 +73,7 @@ export function creatureMaterial(sp, hero = false, quick = null) {
 const _s = new THREE.Sphere(new THREE.Vector3(), 1e6);
 export class CreatureBatch {
   constructor(scene, sp, cap, { hero = false, split = 1, quick = false, fine = false } = {}) {
-    this.id = sp.key + sizeOf(sp, hero); this.hero = hero; held.set(this.id, (held.get(this.id) ?? 0) + 1); if (idle.includes(this.id)) idle.splice(idle.indexOf(this.id), 1); this.quick = quick && hero && !skins.has(this.id) ? now(make(sp, 512, relieved(sp, hero))) : null;
+    this.id = sp.key + sizeOf(sp, hero); this.hero = hero; held.set(this.id, (held.get(this.id) ?? 0) + 1); if (idle.includes(this.id)) idle.splice(idle.indexOf(this.id), 1); this.quick = quick && !skins.has(this.id) && sizeOf(sp, hero) > 512 ? make(sp, hero ? 512 : 256, relieved(sp, hero)) : null;
     this.sp = sp; this.cap = cap; if (sp.g.hinge) sp.jaw = sp.g.hinge(); else if (sp.play || hero) this.#jaw(sp); this.mat = creatureMaterial(sp, hero, this.quick); this.lods = (hero ? [2] : fine ? [1.49] : sp.L > 1.5 ? [1.15, .6] : [1, .42]).map(l => { const s = sp.g(l), g = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); const at = ['iA', 'iB', 'iC', 'iD'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0; g.boundingSphere = _s; const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.castShadow = !sp.trans; m.renderOrder = sp.trans ? 5 : 0; m.visible = false; scene.add(m); return { m, g, at, n: 0 }; });
     this.near = hero ? 1e9 : Math.max(9, sp.L * 9) * split; this.scene = scene;
   }
@@ -74,5 +82,5 @@ export class CreatureBatch {
   // position, scale, forward, roll, phase, amplitude, bend, tint, glow, jaw, sense-suppress
   add(x, y, z, s, fx, fy, fz, roll, ph, amp, bend, tint, glow, jaw, hide, dist) { const l = this.lods[dist > this.near ? this.lods.length - 1 : 0]; if (l.n >= this.cap) return; const i = l.n++ * 4, [A, B, C, D] = l.at; let a = A.array; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; a = B.array; a[i] = fx; a[i + 1] = fy; a[i + 2] = fz; a[i + 3] = roll; a = C.array; a[i] = ph; a[i + 1] = amp; a[i + 2] = bend; a[i + 3] = tint; a = D.array; a[i] = glow; a[i + 1] = jaw; a[i + 2] = 0; a[i + 3] = hide; }
   end() { for (const l of this.lods) { l.g.instanceCount = l.n; l.m.visible = l.n > 0; if (l.n) for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.n * 4); a.needsUpdate = true; } } }
-  dispose() { held.set(this.id, held.get(this.id) - 1); for (const l of this.lods) { this.scene.remove(l.m); l.g.dispose(); } this.mat.dispose(); this.quick?.forEach(t => t?.dispose()); if (this.hero && !(held.get(this.id) > 0) && skins.has(this.id)) { idle.push(this.id); if (idle.length > 3) free(idle.shift()); } }
+  dispose() { held.set(this.id, held.get(this.id) - 1); for (const l of this.lods) { this.scene.remove(l.m); l.g.dispose(); } this.mat.dispose(); this.quick?.forEach(t => t?.dispose()); if (this.hero && !(held.get(this.id) > 0) && skins.has(this.id)) rest(this.id); }
 }

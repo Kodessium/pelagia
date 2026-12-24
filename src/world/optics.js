@@ -21,6 +21,7 @@ export const U = {
   lens: uniform(new THREE.Vector4(0, 0, 0, .3)),       // local water height, slope x, slope z, virtual lens-port distance
   bounce: uniform(v3(.3, .3, .25)), caustic: uniform(1), causticTile: uniform(9.7),
   scoto: uniform(0), sense: uniform(0), storm: uniform(0), haze: uniform(v3(.6, .7, .8)), hazeK: uniform(1 / 26000),
+  bodyA: uniform(new THREE.Vector4(0, 1e5, 0, 1)), bodyB: uniform(new THREE.Vector4(0, 1e5, 1, 0)), // the player's snout and tail root, with the radius it clears: soft plants bend around it
   current: uniform(v3(.2, 0, 0)), origin: uniform(new THREE.Vector2()), /* metres re-anchored so far: keeps ground patterns in place */ wind: uniform(new THREE.Vector2(1, 0)), causticShift: uniform(new THREE.Vector2()),
 };
 const PLN = 6; // lamps, vents and boat lights

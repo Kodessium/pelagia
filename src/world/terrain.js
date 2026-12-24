@@ -48,6 +48,13 @@ function seabedMaterial(low) {
 }
 const objXZ = uniform(new THREE.Vector2()).onObjectUpdate(({ object }, self) => self.value.set(object.position.x, object.position.z)); const positionWorldXZ = () => objXZ;
 
+// Nearest point of a triangle, kept in best when it beats what is there.
+const best = { d: 0, x: 0, y: 0, z: 0, n: false };
+function near(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) {
+  const abx = bx - ax, aby = by - ay, abz = bz - az, acx = cx - ax, acy = cy - ay, acz = cz - az, apx = px - ax, apy = py - ay, apz = pz - az, d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz; let v = 0, w = 0;
+  if (!(d1 <= 0 && d2 <= 0)) { const bpx = px - bx, bpy = py - by, bpz = pz - bz, d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz; if (d3 >= 0 && d4 <= d3) v = 1; else { const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) v = d1 / (d1 - d3); else { const cpx = px - cx, cpy = py - cy, cpz = pz - cz, d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz; if (d6 >= 0 && d5 <= d6) w = 1; else { const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) w = d2 / (d2 - d6); else { const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6); v = 1 - w; } else { const q = 1 / (va + vb + vc); v = vb * q; w = vc * q; } } } } } }
+  const x = ax + abx * v + acx * w, y = ay + aby * v + acy * w, z = az + abz * v + acz * w, d = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2; if (d < best.d) { best.d = d; best.x = x; best.y = y; best.z = z; best.n = true; }
+}
 export class Terrain {
   constructor(scene, { workers = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)), maxLevel = 9, detail = 1.25 } = {}) {
     this.group = new THREE.Group(); scene.add(this.group); this.mat = seabedMaterial(); this.n = 65; this.min = 32; this.maxLevel = maxLevel; this.detail = detail; this.live = new Map(); this.pend = null; this.epoch = 0; this.id = 0; this.cb = new Map(); this.q = [];
@@ -66,9 +73,22 @@ export class Terrain {
     const a = Math.abs(lat); UT.snow.value = a > 60 ? 6 : a > 45 ? 700 : 3500; UT.land.value.set(...(region.id === 'redsea' ? [.42, .32, .2] : a > 60 ? [.2, .2, .18] : a > 34 ? [.16, .2, .09] : [.09, .19, .05])); UT.ripple.value = region.site.depth < 400 ? 1 : .35; UT.pale.value = { bank: .72, reef: .4, wall: .4, meadow: .3 }[region.site.kind] ?? 0; /* white carbonate sand */
   }
   height(x, z) { return this.gen.height(x, z); }
+  // ---- the seabed exactly as it is drawn: what bodies and cameras lean on
+  #at(x, z) { const has = c => { const m = c.mesh.position; return x >= m.x && z >= m.z && x < m.x + c.size && z < m.z + c.size; }; if (this.hot && !this.hot.gone && has(this.hot)) return this.hot; for (const c of this.live.values()) if (has(c)) return this.hot = c; for (const c of this.old ?? []) if (has(c)) return this.hot = c; return this.hot = null; }
+  surface(x, z) {
+    const c = this.#at(x, z); if (!c) return this.gen.height(x, z); const n = this.n, s = c.size / (n - 1), m = c.mesh.position, P = c.mesh.geometry.attributes.position.array, u = (x - m.x) / s, v = (z - m.z) / s, i = Math.min(u | 0, n - 2), j = Math.min(v | 0, n - 2), a = u - i, b = v - j, k = (j * n + i) * 3 + 1, A = P[k], B = P[k + 3], C = P[k + n * 3], D = P[k + n * 3 + 3];
+    if (i + j & 1) return a + b <= 1 ? A + a * (B - A) + b * (C - A) : D + (1 - a) * (C - D) + (1 - b) * (B - D); return b >= a ? A + b * (C - A) + a * (D - C) : A + a * (B - A) + b * (D - B);
+  }
+  /** How deep a ball sits in the seabed (0: clear of it). N is the way out: from the nearest triangle, so ledges and walls push sideways. */
+  press(x, y, z, r, N) {
+    const h = this.surface(x, z), c = this.hot; if (y - h > r * 5 + .6) return 0; if (y < h || !c) { const e = Math.max(.3, r * .6), nx = this.surface(x - e, z) - this.surface(x + e, z), nz = this.surface(x, z - e) - this.surface(x, z + e), l = Math.hypot(nx, 2 * e, nz); N.x = nx / l; N.y = 2 * e / l; N.z = nz / l; return Math.max(0, r - (y - h) * N.y); }
+    const n = this.n, s = c.size / (n - 1), m = c.mesh.position, P = c.mesh.geometry.attributes.position.array, ox = m.x, oz = m.z, H = (i, j) => i >= 0 && j >= 0 && i < n && j < n ? P[(j * n + i) * 3 + 1] : this.surface(ox + i * s, oz + j * s), i0 = Math.floor((x - r - ox) / s), i1 = Math.floor((x + r - ox) / s), j0 = Math.floor((z - r - oz) / s), j1 = Math.floor((z + r - oz) / s); best.d = r * r; best.n = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const A = H(i, j), B = H(i + 1, j), C = H(i, j + 1), D = H(i + 1, j + 1); if (A < y - r && B < y - r && C < y - r && D < y - r) continue; const X = ox + i * s, Z = oz + j * s; if (i + j & 1) { near(x, y, z, X, A, Z, X, C, Z + s, X + s, B, Z); near(x, y, z, X + s, B, Z, X, C, Z + s, X + s, D, Z + s); } else { near(x, y, z, X, A, Z, X, C, Z + s, X + s, D, Z + s); near(x, y, z, X, A, Z, X + s, D, Z + s, X + s, B, Z); } }
+    if (!best.n) return 0; const d = Math.sqrt(best.d) || 1e-6; N.x = (x - best.x) / d; N.y = (y - best.y) / d; N.z = (z - best.z) / d; return r - d;
+  }
   // Cheap bilinear ground lookup for crowds; falls back to the exact function.
   ground(x, z) { const g = this.grid; if (g) { const u = (x - g.x0) / g.step, v = (z - g.z0) / g.step, i = u | 0, j = v | 0, n = g.n; if (u >= 0 && v >= 0 && i < n - 1 && j < n - 1) { const a = u - i, b = v - j, k = j * n + i, h = g.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b; } } return this.gen.height(x, z); }
-  #free(c) { this.group.remove(c.mesh); c.mesh.geometry.dispose(); }
+  #free(c) { c.gone = true; this.group.remove(c.mesh); c.mesh.geometry.dispose(); }
   #want(cam) {
     const out = [], S = this.min * 2 ** this.maxLevel, rec = (x, z, s) => { const dx = Math.max(x - cam.x, 0, cam.x - x - s), dz = Math.max(z - cam.z, 0, cam.z - z - s), d = Math.hypot(dx, dz, Math.max(0, cam.y - 30) * .5); if (s > this.min && d < s * this.detail) { const h = s / 2; rec(x, z, h); rec(x + h, z, h); rec(x, z + h, h); rec(x + h, z + h, h); } else out.push([x, z, s, d]); };
     const X = Math.floor(cam.x / S - .5) * S, Z = Math.floor(cam.z / S - .5) * S; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) rec(X + i * S, Z + j * S, S); return out.sort((a, b) => a[3] - b[3]);

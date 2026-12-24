@@ -15,11 +15,16 @@ export const TIERS = {
 export class Stage {
   async init(canvas, { webgl = false, tier } = {}) {
     const R = this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: webgl, powerPreference: 'high-performance', reversedDepthBuffer: !webgl });
-    await R.init(); this.webgpu = !!R.backend.isWebGPUBackend;
+    await R.init(); this.webgpu = !!R.backend.isWebGPUBackend; this.#parallel(R.backend);
     if (!tier) tier = await this.#guess(); this.tier = tier; this.T = TIERS[tier];
     R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.shadowMap.enabled = this.T.shadow > 0; R.shadowMap.type = THREE.PCFSoftShadowMap; setShadows(this.T.shadow > 0); if (this.T.shadow) sunLight.shadow.mapSize.set(this.T.shadow, this.T.shadow); R.setClearColor(0x000000, 1);
     this.scene = new THREE.Scene(); this.scene.fogNode = waterFog; this.camera = new THREE.PerspectiveCamera(72, 1, .06, 700); this.scene.add(sunLight, sunLight.target); this.scale = Math.min(1, this.T.scaleMax); this.exposure = 1; this.ms = 16; this.hold = 3; this.size();
     addEventListener('resize', () => this.size()); return this;
+  }
+  // Shaders are built side by side in the background. Three.js skips an object until its shader is ready, so nothing waits in line:
+  // a new animal shows up a moment later instead of freezing the picture. Full-screen passes wait while the game is on screen.
+  #parallel(B) {
+    this.jobs = 0; const due = new Map(), make = B.createRenderPipeline.bind(B), drop = B.destroyPipeline.bind(B); B.destroyPipeline = l => { const q = due.get(l); if (q) q.finally(() => drop(l)); else drop(l); }; /* WebGL2 waits for ever for a shader that was dropped half way */ B.createRenderPipeline = (o, promises) => { if (promises || !this.busy && (!this.live || o.object.isQuadMesh)) return make(o, promises); const p = []; make(o, p); for (const q of p) { const l = o.pipeline; this.jobs++; due.set(l, q); q.finally(() => { this.jobs--; due.delete(l); }); } };
   }
   async #guess() { if (!this.webgpu) return 'medium'; const a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), i = a?.info ?? {}, s = `${i.vendor} ${i.architecture} ${i.description}`.toLowerCase(); if (/nvidia|rdna|apple|xe-hpg|bmg/.test(s)) return /blackwell|lovelace|ampere|rdna-[345]|apple/.test(s) ? 'ultra' : 'high'; return /intel|amd|qualcomm|arm|gen-/.test(s) ? 'medium' : 'high'; }
   size() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 3840 / w, 2160 / h * 1.2); this.renderer.setPixelRatio(Math.max(.5, r)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
