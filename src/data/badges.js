@@ -5,6 +5,7 @@ import { SPECIES, KINDS } from './species.js';
 const count = o => Object.keys(o).length, grown = p => Object.values(p.size).filter(z => z >= 1.345).length, best = p => Math.max(0, ...Object.values(p.size).map(z => z - 1)), M = (p, k) => p.stats.missions[k] ?? 0, PLAY = Object.values(SPECIES).filter(s => s.play && !s.play.kind).length;
 // Step: id, title, what to do, how many, experience, unit, and its own way of counting when it differs from the badge's.
 const B = (id, n, icon, v, ...steps) => ({ id, n, icon, steps: steps.map(([sid, t, d, need, xp, unit, w]) => ({ id: sid, t, d, need, xp, unit, v: w ?? v })) });
+const DAILY = () => B('daily', 'Daily challenge', 'rings', p => p.daily.n, ['day1', 'First try', 'Finish a daily challenge', 1, 60], ['day7', 'Habit', 'Finish the challenge on 7 days', 7, 250], ['day30', 'Every tide', 'Finish the challenge on 30 days', 30, 700], ['day100', 'Like the moon', 'Finish the challenge on 100 days', 100, 1500]);
 const SHARK = [
   B('hunter', 'Hunting', 'school', p => p.stats.kills, ['hunt1', 'First hunt', 'Catch your first meal', 1, 50], ['hunt100', 'Hunter', 'Catch 100 animals', 100, 200], ['hunt500', 'Relentless', 'Catch 500 animals', 500, 400], ['hunt2000', 'Terror of the shoals', 'Catch 2,000 animals', 2000, 800], ['hunt6000', 'Force of nature', 'Catch 6,000 animals', 6000, 1500]),
   B('big', 'Big game', 'whale', p => p.stats.big?.L ?? 0, ['big1', 'Mouthful', 'Kill an animal a metre long', 1, 60, 'm'], ['big2', 'Heavyweight', 'Kill an animal 2.5 m long', 2.5, 150, 'm'], ['big5', 'Giant killer', 'Kill an animal 5 m long', 5, 350, 'm'], ['big8', 'Whale fall', 'Kill an animal 8 m long', 8, 700, 'm']),
@@ -26,6 +27,7 @@ const SHARK = [
   B('kin', 'Many skins', 'hammer', p => count(p.stats.lived), ['kin3', 'Second skin', 'Live as 3 different sharks', 3, 80], ['kin', 'Many skins', 'Live as 8 different sharks', 8, 250], ['kin19', 'The whole family', `Live as all ${PLAY} sharks`, PLAY, 1000]),
   B('grown', 'Growth', 'growth', grown, ['grow15', 'Growth spurt', 'Grow one shark by 15%', 15, 150, '%', p => best(p) * 100], ['grown', 'Full grown', 'Grow one shark by 35%', 35, 400, '%', p => best(p) * 100], ['grown4', 'House of giants', 'Grow 4 sharks to full size', 4, 1000]),
   B('time', 'Time at sea', 'glass', p => p.played / 3600, ['hr1', 'Wet behind the gills', 'Spend an hour in the water', 1, 60, 'h'], ['hr5', 'Regular', 'Spend 5 hours in the water', 5, 200, 'h'], ['hr20', 'Resident', 'Spend 20 hours in the water', 20, 500, 'h'], ['hr60', 'Living fossil', 'Spend 60 hours in the water', 60, 1200, 'h']),
+  DAILY(),
 ];
 // The two whales share what every hunter of the open sea can do, told in their own words, and add what only they can.
 const pick = (...ids) => ids.map(id => { const { steps, ...b } = SHARK.find(b => b.id === id); return { ...b, steps: steps.map(({ ...s }) => s) }; });
@@ -38,7 +40,7 @@ const whale = (name, leaper, most) => [
   B('breath', 'Breath', 'blow', p => p.stats.breath / 60, ...most),
   ...pick('species', 'regions', 'distance', 'missions', 'storm'),
   B('grown', 'Growth', name === 'Moby' ? 'growS' : 'growO', p => best(p) * 100, ['grow5', 'Growth spurt', 'Grow by 5%', 5, 80, '%'], ['grow15', 'Broad shoulders', 'Grow by 15%', 15, 200, '%'], ['grown', 'Full grown', 'Grow by 35%', 35, 600, '%']),
-  ...pick('time'),
+  ...pick('time'), DAILY(),
 ];
 const ORCA = [
   B('wash', 'Off the ice', 'floe', p => p.stats.washed, ['wash1', 'Making waves', 'Wash a seal off the ice', 1, 120], ['wash10', 'Slippery floor', 'Wash 10 seals off the ice', 10, 350], ['wash40', 'No safe ground', 'Wash 40 seals off the ice', 40, 900]),

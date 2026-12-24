@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "pelagia-board",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  /* only the game may talk to it */
+  "vars": { "ORIGINS": "https://kodessium.github.io http://localhost:5188 http://localhost:5189" },
+  "d1_databases": [{ "binding": "DB", "database_name": "pelagia-board", "database_id": "8099b307-392f-414e-98fc-fad721ab11c3", "migrations_dir": "migrations" }],
+  /* per visitor and minute; the address is used for counting only and never stored */
+  "ratelimits": [
+    { "name": "JOINS", "namespace_id": "5101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "CALLS", "namespace_id": "5102", "simple": { "limit": 90, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": false }
+}

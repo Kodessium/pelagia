@@ -2,6 +2,8 @@
 // continuous over the whole planet and identical in workers and on the main thread.
 const { floor, imul, abs, sqrt } = Math;
 export function hash3(x, y, z) { let h = imul(x, 374761393) ^ imul(y, 668265263) ^ imul(z, 1440662683); h = imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+/** Chance for everything that lives. A daily challenge deals from the day's own deck, so every player meets the same animals; deal(null) goes back to real chance. */
+let deck = null; export const rnd = () => deck ? deck() : Math.random(), deal = s => { deck = s === null ? null : rng(s); };
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = imul(a ^ (a >>> 15), 1 | a); t = (t + imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const G = new Float64Array([1,1,0,-1,1,0,1,-1,0,-1,-1,0,1,0,1,-1,0,1,1,0,-1,-1,0,-1,0,1,1,0,-1,1,0,1,-1,0,-1,-1]);
 const g = (h, x, y, z) => { const i = (h % 12) * 3; return G[i] * x + G[i + 1] * y + G[i + 2] * z; };

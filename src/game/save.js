@@ -20,12 +20,13 @@ const flags = (o, ok) => Object.fromEntries(Object.entries(obj(o)).filter(([k, v
 const fold = o => { for (const k in SAME) if (o[k]) { o[SAME[k]] ??= o[k]; delete o[k]; } return o; };
 /** One character. nick: the name it had while profiles still had names of their own. */
 function clean(p) {
-  p = obj(p); const s = obj(p.stats), kind = CAST[p.kind] ? p.kind : kindOf(p.shark) ?? 'shark', mine = k => kindOf(k) === kind;
-  return { kind, nick: str(p.nick ?? p.name, '', 18), made: num(p.made, Date.now()), last: num(p.last, 0), played: num(p.played), xp: num(p.xp, 0, 0, 1e7), done: num(p.done), shark: mine(p.shark) ? p.shark : kind === 'shark' ? null : CAST[kind].face, region: REGION[p.region] ? p.region : null, seen: fold(flags(p.seen, k => SPECIES[k])), got: flags(p.got, k => STEPS.some(m => m.id === k)),
+  p = obj(p); const s = obj(p.stats), t = obj(p.daily), kind = CAST[p.kind] ? p.kind : kindOf(p.shark) ?? 'shark', mine = k => kindOf(k) === kind;
+  return { kind, cid: /^[a-z0-9]{10}$/.test(p.cid) ? p.cid : newId() /* what the leaderboard knows it by */, born: !!p.born, nick: str(p.nick ?? p.name, '', 18), made: num(p.made, Date.now()), last: num(p.last, 0), played: num(p.played), act: num(p.act), daily: { n: num(t.n), run: num(t.run), last: num(t.last), day: num(t.day), best: num(t.best), tries: num(t.tries) }, xp: num(p.xp, 0, 0, 1e7), done: num(p.done), shark: mine(p.shark) ? p.shark : kind === 'shark' ? null : CAST[kind].face, region: REGION[p.region] ? p.region : null, seen: fold(flags(p.seen, k => SPECIES[k])), got: flags(p.got, k => STEPS.some(m => m.id === k)),
     size: Object.fromEntries(Object.entries(obj(p.size)).filter(([k]) => mine(k)).map(([k, v]) => [k, num(v, 1, 1, 1.35)])),
     stats: { dist: num(s.dist), deep: num(s.deep, 0, 0, 11000), fast: num(s.fast, 0, 0, 60), air: num(s.air, 0, 0, 30), kills: num(s.kills), food: num(s.food), deaths: num(s.deaths), hits: num(s.hits, num(s.kills)), wounds: num(s.wounds), people: num(s.people), divers: num(s.divers), snatched: num(s.snatched), boats: num(s.boats), leaps: num(s.leaps), foes: num(s.foes), shaken: num(s.shaken), hunters: num(s.hunters), wrecked: num(s.wrecked), pod: num(s.pod), washed: num(s.washed), squid: num(s.squid), sound: num(s.sound), echo: num(s.echo), breath: num(s.breath, 0, 0, 3600), prey: fold(flags(s.prey, k => SPECIES[k])), by: flags(s.by, k => /^[a-zA-Z]{2,24}$/.test(k)), big: SPECIES[s.big?.key] ? { key: s.big.key, L: num(s.big.L, 0, 0, 40) } : null, life: num(s.life), alive: num(s.alive), days: num(s.days), day: str(s.day, '', 10), sea: flags(s.sea, k => REGION[k]), time: flags(s.time, mine), regions: flags(s.regions, k => REGION[k]), lived: flags(s.lived, mine), missions: flags(s.missions, k => /^[a-z]{2,12}$/.test(k)) },
     points: (Array.isArray(p.points) ? p.points : []).map(c => point(c, kind)).filter(Boolean).sort((a, b) => b.at - a.at).filter(trim()) };
 }
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x & 31]).join('');
 const weight = p => num(p?.xp) + num(p?.played) / 60;
 
 export class Save {
@@ -48,8 +49,10 @@ export class Save {
   get fresh() { return !this.chars.some(Boolean); }
   #write() { try { localStorage.setItem(KEY, JSON.stringify({ v: 3, name: this.name, named: this.named, cur: this.cur, chars: this.chars, kept: this.kept })); this.ok = true; } catch { this.ok = false; } return this.ok; }
   store() { this.dirty = false; if (this.fresh) return this.ok; this.p.last = Date.now(); return this.#write(); }
+  /** Writes everything down without counting it as play. */
+  keep() { return this.fresh ? this.ok : this.#write(); }
   rename(name) { this.name = str(name, 'Player', 18); this.named = true; this.#write(); return this.name; }
-  create(i, kind) { this.chars[i] = clean({ kind }); this.cur = i; this.store(); return this.p; }
+  create(i, kind) { this.chars[i] = clean({ kind, born: true }); this.cur = i; this.store(); return this.p; }
   pick(i) { if (!this.chars[i]) return false; this.cur = i; this.store(); return true; }
   remove(i) { this.chars[i] = null; this.#settle(); this.#write(); }
   /** An older profile that found no place goes into an empty slot. */
@@ -63,6 +66,6 @@ export class Save {
   /** Badge steps reached since the last look. */
   check() { const p = this.p, out = []; for (const m of stepsOf(p.kind)) if (!p.got[m.id] && m.v(p) >= m.need) { p.got[m.id] = Date.now(); out.push(m); } return out; }
   file(p = this.p) { return JSON.stringify({ game: 'pelagia', v: 3, player: p.nick || this.name, profile: p }, null, 1); }
-  load(text, i) { let d; try { d = JSON.parse(text); } catch { throw new Error('This file is not a Pelagia save.'); } if (d?.game !== 'pelagia' || !d.profile) throw new Error('This file is not a Pelagia save.'); const p = clean(d.profile), from = str(d.player ?? d.profile.name, '', 18); if (this.fresh && from && !this.named) { this.name = from; this.named = true; } p.nick = from && from !== this.name ? from : ''; this.chars[i] = p; this.cur = i; this.store(); return p; }
+  load(text, i) { let d; try { d = JSON.parse(text); } catch { throw new Error('This file is not a Pelagia save.'); } if (d?.game !== 'pelagia' || !d.profile) throw new Error('This file is not a Pelagia save.'); const p = clean(d.profile), from = str(d.player ?? d.profile.name, '', 18); if (this.fresh && from && !this.named) { this.name = from; this.named = true; } p.nick = from && from !== this.name ? from : ''; p.cid = newId(); p.born = false; /* a copy: on the leaderboard it starts from here */ this.chars[i] = p; this.cur = i; this.store(); return p; }
 }
 export { SLOTS };

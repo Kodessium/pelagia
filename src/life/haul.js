@@ -1,8 +1,8 @@
 // Seals resting on the pack ice. An orca that charges a floe pushes a wave ahead of it; the floe tips, water runs over it, and whoever lies there slides off.
 import { SPECIES } from '../data/species.js';
 import { K } from '../world/fx.js';
-import { clamp, damp, smooth } from '../core/noise.js';
-const { sin, cos, hypot, max, min, random: rnd, PI } = Math, rr = (a, b) => a + (b - a) * rnd();
+import { clamp, damp, smooth, rnd } from '../core/noise.js';
+const { sin, cos, hypot, max, min, PI } = Math, rr = (a, b) => a + (b - a) * rnd();
 const FIT = [2.1, 4.8], MANY = 14; // half-widths of floes a seal picks, in metres; how many lie around the player
 export class Haul {
   constructor(game) { this.g = game; this.list = []; this.wait = 0; }

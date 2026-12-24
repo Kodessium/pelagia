@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "board": "npm --prefix server run dev",
+    "board:test": "npm --prefix server test",
+    "board:deploy": "npm --prefix server run deploy",
     "data": "node tools/fetch-earth-data.mjs"
   },
   "dependencies": {

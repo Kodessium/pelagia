@@ -21,6 +21,15 @@
         "--strictPort"
       ],
       "port": 5189
+    },
+    {
+      "name": "ocean-board",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "board"
+      ],
+      "port": 8787
     }
   ]
 }

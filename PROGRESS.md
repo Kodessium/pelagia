@@ -63,7 +63,17 @@ Each stage is published on its own, only after the owner says so.
   - [x] Own badges, levels, missions, rivals and poachers for each; leaping at people on a boat works for the orca too
   - [x] 28 of 28 regions as shark, orca and sperm whale without script errors; low quality, WebGL 2, production build
   - [x] Found while testing and fixed: black 35 to 70 m cliffs on shores and 10 to 40 m spikes where the detailed map ends (steepest jump now 2.3 m per 0.5 m); the open sea bed now rises to the coast; the camera steps aside from small boats; murky water is thinned enough that a whale stays visible; an intruder in the shark's territory now gives way when faced, as its text always said (before, only a fight ended it); old messages no longer stay after dying
-- [ ] 2. Leaderboard and daily challenge (Cloudflare Workers + D1; the owner creates the account)
+- [x] 2. Leaderboard and daily challenge (published 24 December 2026)
+  - [x] Server in `server/` (Worker + D1, see `server/README.md`): `npm run board:test` plays honest and dishonest players against it, 114 checks
+  - [x] Client `src/net/board.js`: joining is a choice, scores go out after a dive and every 5 minutes, a score that cannot be sent waits (also through a reload). `npm run dev` talks to the local server at 8787 (`npm run board`), the published build to the Worker
+  - [x] Page `src/ui/board.js`: eight boards, this week or since joining, by character, by country, own row always shown, name taken, server off, leaving with a second click
+  - [x] Daily challenge: rules in `src/data/daily.js` (shared with the server), the run in `src/game/trial.js`. Seven types scored under test for the characters that have them; ending early, dying, running out of time, carrying on afterwards
+  - [x] The same for everyone: `deal()` in `src/core/noise.js` deals animals, group sizes and seals from the day; same start, same rings, same size of animal
+  - [x] Forged progress, a score too soon, a changed ticket and somebody else's key are refused; tried from the browser too
+  - [x] All 72 places of the rotation opened once (`sweep()`), ring courses also for 40 other days each: found and fixed courses that ran through rock (orca at Monterey, Neptune and Lofoten, shark at Hawaii and Neptune); the Bahamas are too shallow for rings and gave way to Raja Ampat
+  - [x] Phone, 1280 wide, WebGL 2 at low quality, old saves
+  - [x] Server online at https://pelagia-board.kodessium.workers.dev; the production build joined, played, ranked, synced and left there, and the online tables are empty again
+  - [x] Frame time level with the published version (`?timer`, 1600x900: 26 and 28 ms in gbr, 21 and 21 ms in monterey; the laptop was saving power, so both are slower than usual)
 - [ ] 3. Diver: own view, air, ascent rules, own missions
 - [ ] 4. Growth from pup to adult with upgrades, scars, sea legends
 - [ ] 5. Octopus: camouflage, ink, crevices

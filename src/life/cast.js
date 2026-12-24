@@ -7,11 +7,11 @@ const RIVALS = { gbr: 'tigerShark greatHammerhead', rajaampat: 'tigerShark great
 /** Up to two attackers for a shark of length L: the best match first. */
 export function rivals(region, L) { const lat = region.lat ?? 0, l = (RIVALS[region.id] ?? (Math.abs(lat) < 32 ? 'tigerShark oceanicWhitetip' : Math.abs(lat) < 60 ? 'whiteShark shortfinMako' : 'greenlandShark')).split(' '); return l.filter(k => fits(k, L) === 'solo').slice(0, 2); }
 const KEEP = new Set(['cleaner', 'host']);
-export function cast(region, seen = {}, n = 24, foe = () => false) {
+export function cast(region, seen = {}, n = 24, foe = () => false, rnd = Math.random) {
   const all = region.fauna.filter(([k]) => SPECIES[k]); if (all.length <= n) return all;
   const out = all.filter(([k, a]) => a >= .8 || k === region.megaSchool || KEEP.has(SPECIES[k].b)).slice(0, Math.ceil(n * .5)), big = k => SPECIES[k].L >= 1.4, room = { big: Math.round(n * .42), small: Math.round(n * .7) }; for (const [k] of out) room[big(k) ? 'big' : 'small']--;
   /* weighted draw without replacement: the highest value of u^(1/weight) wins */
-  const rest = all.filter(f => !out.includes(f)).map(f => [Math.random() ** (1 / (f[1] ** .7 * (seen[f[0]] ? 1 : 1.9))), f]).sort((a, b) => b[0] - a[0]);
+  const rest = all.filter(f => !out.includes(f)).map(f => [rnd() ** (1 / (f[1] ** .7 * (seen[f[0]] ? 1 : 1.9))), f]).sort((a, b) => b[0] - a[0]);
   for (const [, f] of rest) { const s = big(f[0]) ? 'big' : 'small'; if (out.length < n && room[s] > 0) { room[s]--; out.push(f); } }
   /* at least two that would take on the player */ for (const [, f] of rest) if (!out.includes(f) && foe(f[0]) && out.filter(q => foe(q[0])).length < 2) out.push(f); return out;
 }

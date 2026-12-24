@@ -1,0 +1,43 @@
+// The leaderboard page: a list of boards on the left, the names on the right, and a seat for the player at the table.
+import { esc, fmt, span, gill, shape, paint } from './art.js';
+import { CAST } from '../data/characters.js';
+import { TYPES, dailyOf, dayOf } from '../data/daily.js';
+import { REGION } from '../game/save.js';
+const BOARDS = [['daily', 'Today’s challenge'], ['xp', 'Experience', v => `${fmt(v)} XP`], ['act', 'Time in the water', v => v < 60 ? `${Math.floor(v)} s` : span(v)], ['vic', 'Victims', fmt], ['bad', 'Badges', fmt], ['mis', 'Missions', fmt], ['spe', 'Species met', fmt], ['cc', 'Countries', v => `${fmt(v)} XP`]];
+const names = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+export const land = cc => cc ? names?.of(cc) ?? cc : 'Unknown country', flag = cc => `<img class="flag" src="${import.meta.env.BASE_URL}flags/${cc ?? 'none'}.svg" alt="${esc(land(cc))}" title="${esc(land(cc))}" width="33" height="22" loading="lazy">`;
+export const nth = n => `${fmt(n)}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+export const lasts = s => s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} minutes`;
+/** Until the next challenge, in words. */
+export const until = now => { const m = Math.ceil((864e5 - now % 864e5) / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+/** Where the player stands in an answer from the server. */
+export const placeIn = (o, id) => { const i = o.rows.findIndex(r => r.id === id); return i >= 0 ? { ...o.rows[i], rank: i + 1 } : o.mine; };
+export function boardPage(menu) {
+  const g = menu.g, B = g.board, page = menu.$('.page.board'), S = menu.bd ??= { by: 'daily', span: 'week', day: 0, kind: '', mine: '', where: '' };
+  if (!page.firstChild) {
+    page.innerHTML = `<div class="ledger"><div class="index"><h1>Leaderboard</h1><div class="boards">${BOARDS.map(([k, n]) => `<button type="button" data-by="${k}">${n}</button>`).join('')}</div><div class="seat"></div></div><div class="table"><h2></h2><p class="about"></p><div class="pick"><select data-f="span" aria-label="Time span"><option value="week">This week</option><option value="all">All time</option></select><select data-f="day" aria-label="Day"><option value="0">Today</option><option value="1">Yesterday</option></select><select data-f="kind" aria-label="Kind of character"><option value="">Every character</option>${Object.values(CAST).map(c => `<option value="${c.id}">${c.n}</option>`).join('')}</select><select data-f="where" aria-label="Country"><option value="">The whole world</option></select></div><ol class="rows"></ol><p class="none" role="status"></p></div></div>`;
+    page.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.by) { S.by = b.dataset.by; load(menu); } if (b.dataset.do === 'retry') load(menu); if (b.dataset.do === 'leave') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Remove my name and scores?'; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = 'Leave the leaderboard'; } }, 5000); return; } b.disabled = true; B.leave().then(() => boardPage(menu), x => seat(menu, x.message)); } }); /* the menu's own buttons are handled by the menu */
+    page.addEventListener('submit', e => { e.preventDefault(); const n = page.querySelector('.seat input'), b = page.querySelector('.seat .go'), v = n.value.trim(); if (!v) { n.focus(); return; } b.disabled = true; b.textContent = 'Joining'; B.join(v).then(() => { g.audio?.chime('done'); menu.chip(); boardPage(menu); }, x => { seat(menu, x.message, v); page.querySelector('.seat input')?.focus(); }); });
+    for (const s of page.querySelectorAll('.pick select')) s.onchange = () => { S[s.dataset.f === 'kind' && S.by === 'daily' ? 'mine' : s.dataset.f] = s.value; load(menu); };
+  }
+  if (!S.mine) S.mine = g.save.kind; seat(menu); load(menu, true);
+}
+/** The player's own corner: joining, or what is known there. */
+function seat(menu, err = '', typed) {
+  const g = menu.g, B = g.board, me = B.me, A = menu.$('.page.board .seat'), S = g.save, w = menu.$('.page.board [data-f=where]'), was = menu.bd.where; w.innerHTML = `<option value="">The whole world</option>${me?.cc ? `<option value="${me.cc}">${esc(land(me.cc))}</option>` : ''}`; w.value = menu.bd.where = me?.cc && was ? me.cc : ''; w.hidden = !me?.cc;
+  A.innerHTML = me ? `<h2>${flag(me.cc)}<span>${esc(me.name)}</span></h2><p>Your scores are sent after a dive and every few minutes in the water.${me.note ? ` ${me.note === 'taken' ? `Someone else is already called ${esc(S.name)}` : `${esc(S.name)} cannot be shown there`}, so you keep this name on the leaderboard.` : ''}</p><button type="button" class="small quiet" data-do="leave">Leave the leaderboard</button><p class="fine bad" role="status">${esc(err)}</p>`
+    : `<h2>Join it</h2><p>Everyone will see your name, your country and your scores. The country comes from your connection. Scores count from the moment you join, and you can leave and erase them at any time.</p><form><label class="call"><span>Name on the leaderboard</span><input type="text" maxlength="18" value="${esc(typed ?? (S.named ? S.name : ''))}" placeholder="Your name" spellcheck="false" autocomplete="off"></label><button class="go">Join the leaderboard</button></form><p class="fine bad" role="status">${esc(err)}</p>`;
+  const n = A.querySelector('input'); if (n) n.onkeydown = e => e.stopPropagation();
+}
+let turn = 0;
+async function load(menu, fresh) {
+  const g = menu.g, B = g.board, S = menu.bd, $ = s => menu.$(`.page.board ${s}`), my = ++turn, by = S.by, day = by === 'daily', nat = by === 'cc', me = B.me, [, title, tell] = BOARDS.find(b => b[0] === by), today = dayOf(B.now), c = day ? dailyOf(today - +S.day, S.mine) : null;
+  for (const b of menu.$('.page.board').querySelectorAll('[data-by]')) b.setAttribute('aria-pressed', b.dataset.by === by); const F = k => $(`[data-f=${k}]`); F('span').hidden = day; F('day').hidden = !day; F('kind').hidden = nat; F('where').hidden = nat || !me?.cc; F('kind').options[0].hidden = F('kind').options[0].disabled = day; F('span').value = S.span; F('day').value = S.day; F('kind').value = day ? S.mine : S.kind; F('where').value = S.where;
+  $('.table h2').textContent = day ? c.t : title; $('.about').innerHTML = day ? `${esc(c.d)} ${esc(REGION[c.region].name)}, ${lasts(c.sec)}.${+S.day ? '' : ` The next one starts in ${until(B.now)}.`}${!+S.day && S.mine === g.save.kind ? '<button type="button" class="small" data-a="today">Take it on</button>' : ''}` : nat ? 'The experience of all players of a country together.' : S.span === 'week' ? 'Since Monday, 00:00 UTC.' : 'Since each player joined.';
+  const L = $('.rows'), N = $('.none'); L.classList.add('wait'); if (!L.firstChild) N.textContent = 'Loading.'; let o;
+  try { if (fresh && me) await Promise.race([B.sync(), new Promise(r => setTimeout(r, 2500))]); o = day ? await B.daily(S.mine, { day: today - +S.day, cc: S.where }) : nat ? await B.countries(S.span) : await B.top(by, { span: S.span, kind: S.kind, cc: S.where }); } catch (e) { if (my !== turn) return; L.replaceChildren(); L.classList.remove('wait'); N.innerHTML = `${esc(e.message)} <button type="button" class="small" data-do="retry">Try again</button>`; return; }
+  if (my !== turn) return; L.classList.remove('wait'); const say = day ? TYPES[c.type].tell : tell, max = o.rows[0]?.v || 1, bar = v => day && c.type === 'race' ? v >= 8e4 ? .5 + .5 * (v - 8e4) / Math.max(1, max - 8e4) : v / 16e4 : v / max;
+  const row = (r, i) => nat ? `<li class="${r.cc === me?.cc ? 'me' : ''}"><b>${i}</b>${flag(r.cc)}<span class="who1">${esc(land(r.cc))}<small>${fmt(r.n)} player${r.n === 1 ? '' : 's'}</small></span><i></i>${gill(bar(r.v))}<span class="num">${say(r.v)}</span></li>` : `<li class="${r.id === me?.id ? 'me' : ''}"><b>${i}</b>${flag(r.cc)}<span class="who1">${esc(r.name)}</span>${shape(CAST[r.kind]?.face ?? 'whiteShark')}${gill(bar(r.v))}<span class="num">${say(r.v)}</span></li>`;
+  L.innerHTML = o.rows.map((r, i) => row(r, i + 1)).join('') + (o.mine ? `<li class="gap"></li>${row({ ...o.mine, name: o.mine.name ?? me.name, cc: o.mine.cc ?? me.cc }, fmt(o.mine.rank))}` : ''); paint(L); for (const i of L.querySelectorAll('.flag')) i.onerror = () => { i.onerror = null; i.src = `${import.meta.env.BASE_URL}flags/none.svg`; };
+  N.textContent = !o.rows.length ? day ? +S.day ? 'Nobody took this one on.' : 'Nobody has a score yet today. Yours could be the first.' : 'Nobody is on this list yet.' : o.of > o.rows.length ? `The first ${o.rows.length} of ${fmt(o.of)}.` : '';
+}

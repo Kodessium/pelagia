@@ -43,11 +43,17 @@ You can keep two characters, each with its own level, badges, missions and check
 - Three kinds of character that grow as you live, and sea life limited to the species found in each region and depth.
 - You can bite anything, and leap at people who stand at the edge of a boat.
 - A species catalogue: 441 animals in 3D with their real size, weight, depth, lifespan, food, range and conservation status, where to meet them, and which ones you have met.
-- A profile page with your whole life in numbers, a map of the seas you have visited, and badges of its own for each kind of character: 74 steps for the shark, 66 for the orca, 63 for the sperm whale.
-- Automatic and manual checkpoints, and saves you can download and load on another computer. Everything stays in your browser.
+- A profile page with your whole life in numbers, a map of the seas you have visited, and badges of its own for each kind of character: 78 steps for the shark, 70 for the orca, 67 for the sperm whale.
+- Automatic and manual checkpoints, and saves you can download and load on another computer.
+- A daily challenge: a ring race, a feast, a census of species, time in the air, seals to wash off the ice, animals to find by echo, or a deep dive. It changes at 00:00 UTC, and everyone gets the same place, the same animals and an animal of the same size.
+- A leaderboard with each player's country: experience, time in the water, victims, badges, missions, species met and the daily challenge, this week or since joining, for the whole world, for one country, or for one kind of character.
 - Working boats and ships with crew, guests and divers who react to you.
 - Bigger sharks, orcas and other rivals that attack you, and shark hunters or whale poachers with harpoons to escape from.
 - Weather, day and night, sonar, electric sense and missions.
+
+## Your data
+
+Everything you do is saved in your own browser. Nothing about you is sent anywhere until you choose to join the leaderboard. From then on everybody can see the name you chose, your country (worked out from your connection) and your scores. No e-mail and no password are needed. "Leave the leaderboard" erases all of it from the server at once.
 
 ## Run it yourself
 
@@ -57,6 +63,8 @@ npm run dev
 ```
 
 `npm run build` writes the finished game to `dist`. Every push to `main` builds and publishes it through `.github/workflows/pages.yml`.
+
+The leaderboard is a small Cloudflare Worker in [server](server/README.md). For a local one, run `npm install` and `npm run migrate` in `server` once, then `npm run board` next to `npm run dev`. Without it the game runs as usual and only says that the leaderboard cannot be reached.
 
 Useful address options: `?r=<region>` starts in a region (add `&s=orca` or `&s=spermWhale` when you have no character yet), `?tier=ultra|high|medium|low` sets the quality, `?webgl` forces WebGL 2. [PROGRESS.md](PROGRESS.md) has the design decisions and what has been tested.
 
@@ -75,6 +83,7 @@ Useful address options: `?r=<region>` starts in a region (add `&s=orca` or `&s=s
 | Lifespans of mammals, birds and turtles | [AnAge](https://genomics.senescence.info/species/), build 15 | CC BY |
 | Scientific names and families | [WoRMS](https://www.marinespecies.org) | CC BY |
 | Conservation status | IUCN Red List, through [Wikidata](https://www.wikidata.org) and FishBase, checked in December 2026 | Wikidata CC0 |
+| Flags | [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) 1.6.20 | MIT, see `public/flags/LICENSE.txt` |
 | 3D engine | [three.js](https://threejs.org) | MIT |
 | Typefaces | [B612](https://github.com/polarsys/b612), [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) | SIL Open Font License |
 
