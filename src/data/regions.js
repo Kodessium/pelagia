@@ -128,7 +128,7 @@ export const REGIONS = [
     flora:[['oarweed',.35],['anemoneCold',.5],['seaStar',.5],['softCoralCold',.4],['urchin',.4]], boats:['icebreaker','fishingBoat'] },
   { id:'antarctic', name:'Southern Ocean', place:'Gerlache Strait, Antarctic Peninsula', lat:-64.55, lon:-62.55, ocean:'Southern',
     site:{kind:'polar',depth:60}, water:'II', shark:'southernSleeper', thermocline:15, ice:.7,
-    blurb:'Krill swarms visible from orbit. Sharks are almost unknown here; you are a stray sleeper.',
+    blurb:'Krill swarms visible from orbit, and orcas that wash seals off the ice. Sharks are almost unknown here.',
     megaSchool:'krill',
     fauna:[['krill',1],['gentooPenguin',1],['emperorPenguin',.3],['leopardSeal',.4],['weddellSeal',.5],['crabeaterSeal',.6],['humpback',.7],['antMinke',.5],['orca',.4],['icefish',.4],['emeraldNotothen',.8],['combJelly',.5],['adeliePenguin',.6],['chinstrapPenguin',.8],['antFurSeal',.4],['antSilverfish',.5],['antToothfish',.3]],
     flora:[['spongesAnt',.8],['anemoneCold',.5],['softCoralCold',.6],['seaStar',.7],['redAlgae',.3]], boats:['expeditionShip','sailYacht'] },

@@ -35,7 +35,8 @@ export function createTerrain(cfg) {
     const [lat, lon] = F.toLL(x, z), a = lat * D2R, o = lon * D2R, c = Math.cos(a), X = R * c * Math.cos(o), Y = R * Math.sin(a), Z = R * c * Math.sin(o);
     st.x = X; st.y = Y; st.z = Z; st.sp = sp;
     let [b, pw] = real(lat, lon); const deep = Math.abs(b), coast = smooth(2, 60, deep);
-    let h = b + coast * fbm(X, Y, Z, lerp(5200, 420, pw), 6, sp) * (lerp(14, 3, pw) + deep * lerp(.045, .012, pw));
+    /* long waves where only the coarse map exists, short ones on the fine map; between the two both are mixed, since a wavelength that changes along the way turns into spikes */
+    let h = b + coast * ((pw < 1 ? (1 - pw) * fbm(X, Y, Z, 5200, 6, sp) * (14 + deep * .045) : 0) + (pw > 0 ? pw * fbm(X, Y, Z, 420, 6, sp) * (3 + deep * .012) : 0));
     let w = 0, s = 0;
     if (site) {
       const ex = x - site.x, ez = z - site.z, d = Math.hypot(ex, ez);
@@ -43,7 +44,7 @@ export function createTerrain(cfg) {
         w = 1 - smooth(900, 2200, d);
         if (w > 0) { s = ex * dx + ez * dz + 34 * noise3(X / 150, Y / 150, Z / 150) + 9 * noise3(X / 34, Y / 34, Z / 34); const t = s < 0 ? lerp(-11, -5.5, smooth(0, 190, -s)) : -11 - 74 * smooth(0, 34, s) - 120 * smooth(75, 150, s) - .55 * s; h = lerp(h, t, w); }
       } else if (cfg.kind === 'seamount') { const top = -(site.depth > 60 ? 38 : site.depth) + 2, cone = top - 330 * Math.pow(d / 1500, 1.7), k = 30, m = clamp(.5 + .5 * (cone - h) / k); h = lerp(h, cone, m) + k * m * (1 - m); w = m; }
-      else if (K.near) { w = 1 - smooth(650, 1700, d); if (w > 0) h = lerp(h, clamp(K.near[0] + K.near[1] * fbm(X + 9e3, Y, Z, 420, 3, sp) * 1.3, -60, K.ceil - 1), w * (b < 40 ? 1 : 0)); }
+      else if (K.near) { w = 1 - smooth(650, 1700, d); if (w > 0) h = lerp(h, clamp(K.near[0] + K.near[1] * fbm(X + 9e3, Y, Z, 420, 3, sp) * 1.3, -60, K.ceil - 1), w * smooth(44, 12, b)); /* fades out up the shore: a hard limit here would leave a cliff */ }
     }
     // Hard ground vs sediment, then habitat relief on the hard ground.
     const under = smooth(3, -3, h), m = fbm(X - 5e3, Y, Z + 3e3, K.lam, 3, sp), steep = cfg.kind === 'wall' && w > 0 ? smooth(-14, 6, s) * w : 0;
@@ -52,7 +53,7 @@ export function createTerrain(cfg) {
     st.rid = ridged(X, Y, Z, K.lam * .36, 3, sp);
     const lift = K.roll * m * coast + hard * K.hard(st) * under * (steep ? 1 - .55 * steep : 1);
     h += lift;
-    if (K.ceil && b < -3) { const e = h - K.ceil + 3; if (e > 0) h = K.ceil - 3 + 3 * (1 - Math.exp(-e / 3)); } // keep reefs submerged
+    if (K.ceil && b < -3) { const top = K.ceil < -100 ? Math.max(K.ceil, Math.min(-2, b * .6)) : K.ceil, e = h - top + 3; if (e > 0) h = top - 3 + 3 * (1 - Math.exp(-e / 3)); } // keep reefs submerged; from the open sea the bottom still rises to the coast
     if (h > 0) h += fbm(X, Y, Z, 160, 5, sp) * Math.min(14, h * .3) * (h > 0 ? 1 : 0);
     out.h = h; out.hard = h > .5 ? smooth(3, 14, h) : hard; out.bio = hard * smooth(-75, -35, h) * under; out.mud = smooth(-60, -320, h) * (1 - hard * .7);
     return out;

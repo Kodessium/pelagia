@@ -13,8 +13,10 @@ export const TEMPER = {
   saltCroc: T(3.4, 5.6, .24, 2, { way: 'croc', near: 24 }), leopardSeal: T(2.2, 3.5, .13, 3, { way: 'croc', near: 60, only: 3.2 }), goliathGrouper: T(2.4, 2.4, .2, 2, { way: 'gulp', only: 2 }), giantGrouper: T(2.4, 2.5, .2, 2, { way: 'gulp', only: 2 }), swordfish: T(1.3, 3.8, .24, 1, { way: 'stab' }), giantSquid: T(1.6, 11, .09, 3, { way: 'squid' }),
   bottlenose: T(1.2, 3.5, .05, 6, { way: 'mob' }), indoBottlenose: T(1.2, 2.7, .045, 6, { way: 'mob' }), falseKiller: T(1.6, 5.8, .09, 5, { way: 'mob' }), shortfinPilot: T(.8, 6, .07, 4, { way: 'mob' }), longfinPilot: T(.8, 6, .07, 4, { way: 'mob' }), spermWhale: T(.5, 15, .2, 2, { way: 'ram' }),
 };
-/** Whether this animal would take on a shark of length L, alone or as a group. */
-export function fits(key, L) { const t = TEMPER[key]; if (!t || L > (t.only ?? 99)) return null; if (t.way === 'mob' || t.way === 'ram') return t.way; if (t.way !== 'bite') return 'solo'; return t.max >= L * .82 ? 'solo' : t.pack && t.max >= L * .5 ? 'pack' : null; }
+/* Few animals trouble a whale: other whales that defend their own, in a group. */
+const BOLD = { orca: /^(longfinPilot|shortfinPilot|falseKiller|spermWhale)$/, sperm: /^(shortfinPilot|falseKiller)$/ };
+/** Whether this animal would take on a player of length L, alone or as a group. */
+export function fits(key, L, kind) { const t = TEMPER[key]; if (BOLD[kind] && !BOLD[kind].test(key)) return null; if (!t || L > (t.only ?? 99)) return null; if (t.way === 'mob' || t.way === 'ram') return t.way; if (t.way !== 'bite') return 'solo'; return t.max >= L * .82 ? 'solo' : t.pack && t.max >= L * .5 ? 'pack' : null; }
 const SAY = { bite: 'It is circling you. Face it, bite back, or burst away.', pack: 'They are closing in together. Beat one and the rest lose their nerve.', croc: 'It hunts near the surface. Fight it or go deep.', gulp: 'It swallows small sharks whole. Get clear of its reef.', stab: 'Its bill is aimed at you. Turn hard when it charges.', squid: 'It is reaching for you. Get out of the dark.', mob: 'The pod is ramming you. Dive or leave the area.', ram: 'It is protecting its family. Keep away.' };
 export class Foes {
   constructor(eco) { this.eco = eco; this.reset(); }
@@ -23,7 +25,7 @@ export class Foes {
   /** The attacker closest to the player, for the interface. */
   lead() { const l = this.raid?.told ? this.raid.list.filter(m => m.a.foe && m.a.foe.st !== 'leave') : []; return l.length ? l.reduce((a, b) => a.a.dp < b.a.dp ? a : b) : null; }
   options(W) {
-    const P = W.player, o = []; for (const key of this.eco.batches.keys()) { const sp = SPECIES[key], t = TEMPER[key], how = t && fits(key, P.L); if (!how) continue; const deep = -P.y; if (deep > min(sp.dz[1] * 1.15 + 12, t.near ?? 1e9) || deep < sp.dz[0] * .6 - 10) continue;
+    const P = W.player, o = []; for (const key of this.eco.batches.keys()) { const sp = SPECIES[key], t = TEMPER[key], how = t && fits(key, P.L, P.kind); if (!how) continue; const deep = -P.y; if (deep > min(sp.dz[1] * 1.15 + 12, t.near ?? 1e9) || deep < sp.dz[0] * .6 - 10) continue;
       const g = this.eco.groups.filter(g => g.sp.key === key && g.list?.length && !g.temp && !(g.sleep > 0) && hypot(g.c.x - P.x, g.c.y - P.y, g.c.z - P.z) < 100).sort((a, b) => b.list.length - a.list.length)[0]; if ((how === 'mob' && !(g?.list.length > 2)) || (how === 'ram' && !(g?.list.length > 1))) continue; o.push({ key, t, how, g, w: t.temper * (g ? 1.6 : 1) }); }
     return o;
   }
@@ -37,7 +39,7 @@ export class Foes {
     list.forEach(({ a }, i) => { a.foe = { st: 'come', t: 14, k: 1, hits: 0, bluffs: 0, lost: 0, i, hp: a.hp, under: deep && !who && rnd() < .45 }; a.st = 'go'; a.leap = false; a.rollT = 0; a.run = 0; if (who) { a.foe.st = 'break'; a.foe.t = 1.4; } }); return true;
   }
   /** The player bit something that may answer. */
-  provoke(r, W) { const { a, g, sp } = r; if (!W.danger || !a || r.kill) return; if (a.foe) return; const how = fits(sp.key, W.player.L); if (this.raid || !how) return; if (how === 'mob' ? g.list.length > 2 && rnd() < .8 : how !== 'pack' && a.L > W.player.L * .7 && rnd() < .8) this.begin(W, sp.key, how === 'mob' ? null : { a, g }); }
+  provoke(r, W) { const { a, g, sp } = r; if (!W.danger || !a || r.kill) return; if (a.foe) return; const how = fits(sp.key, W.player.L, W.player.kind); if (this.raid || !how) return; if (how === 'mob' ? g.list.length > 2 && rnd() < .8 : how !== 'pack' && a.L > W.player.L * .7 && rnd() < .8) this.begin(W, sp.key, how === 'mob' ? null : { a, g }); }
   /** Calls it off without a result: the player died, or danger was switched off. */
   drop() { for (const { a } of this.raid?.list ?? []) if (a.foe) { a.foe.st = 'leave'; a.foe.t = 8; a.foe.mute = 1; } this.raid = null; this.wait = rr(60, 110); }
   #gone(a, why) { const f = a.foe, R = this.raid; if (!f || f.st === 'leave') return; f.st = 'leave'; f.t = rr(9, 13); f.why = why; if (!R) return; R.out[why] = (R.out[why] ?? 0) + 1; if (R.how === 'pack' && (why === 'beaten' || why === 'killed')) for (const m of R.list) if (m.a !== a && m.a.foe && rnd() < .6) this.#gone(m.a, 'scared'); if (R.how === 'mob' && (R.hits >= R.t.hits || why === 'beaten' || why === 'killed')) for (const m of R.list) if (m.a.foe) this.#gone(m.a, why === 'fed' ? 'fed' : 'scared'); }

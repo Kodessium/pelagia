@@ -53,7 +53,30 @@ First-person shark life-sim on a real-data planet ocean. Three.js r188 WebGPU + 
 - [x] Found while testing and fixed: a diver was pushed away by the shark's own body as the jaws closed; small fish could not be logged with a big shark because the distance was measured from the camera; skins of animals from earlier dives were never freed (now at most 128 MB of unused ones stay, 13 dives in a row level at 410 to 458 MB of textures)
 - [x] Checked again: 28 of 28 regions with the full species list and no script errors, 12 to 16 ms per frame at 1600x900 in six regions, WebGL 2 at low quality, old and damaged saves, all missions, the production build with a first dive
 
+## Next big update, agreed with the owner
+Each stage is published on its own, only after the owner says so.
+- [x] 1. Choice of character, two characters per player, orca and sperm whale (published 24 December 2026)
+  - [x] Choice screen on the first start, second slot, switching, deleting, one player name; tested through the menu, also at phone size
+  - [x] Saves moved to `pelagia.v3`; the old `pelagia.v2` is left as it was. A third old profile waits under "Kept for you" (file, free slot, delete); loading from a file, damaged saves and a real save of the published version checked
+  - [x] Orca: breath, echolocation, pod (Q), waves that wash seals off floes, looking above the water; its missions finished by their real rules
+  - [x] Sperm whale: breath, dives past 1,000 m, echo that lights the dark, duel with a giant squid, sleeping upright; its missions finished by their real rules
+  - [x] Own badges, levels, missions, rivals and poachers for each; leaping at people on a boat works for the orca too
+  - [x] 28 of 28 regions as shark, orca and sperm whale without script errors; low quality, WebGL 2, production build
+  - [x] Found while testing and fixed: black 35 to 70 m cliffs on shores and 10 to 40 m spikes where the detailed map ends (steepest jump now 2.3 m per 0.5 m); the open sea bed now rises to the coast; the camera steps aside from small boats; murky water is thinned enough that a whale stays visible; an intruder in the shark's territory now gives way when faced, as its text always said (before, only a fight ended it); old messages no longer stay after dying
+- [ ] 2. Leaderboard and daily challenge (Cloudflare Workers + D1; the owner creates the account)
+- [ ] 3. Diver: own view, air, ascent rules, own missions
+- [ ] 4. Growth from pup to adult with upgrades, scars, sea legends
+- [ ] 5. Octopus: camouflage, ink, crevices
+- [ ] 6. Clips and photos of a good leap, to share
+
+What was agreed:
+- Only the kind of character is fixed (shark, orca, sperm whale, later diver and octopus). A shark can still change species.
+- One player has one name, one flag and two characters, each with its own progress. An old third profile is never deleted and can be downloaded.
+- Every character must play differently. Orca: hunts with a pod, echolocation, washes seals off the ice. Sperm whale: holds its breath, dives past 1,000 m, fights giant squid.
+- Leaderboard: level, active time, victims, badges, missions, species, daily challenge; weekly and per country; flag from the visitor's country, drawn as SVG; the server refuses impossible scores; only name, country and scores are public, and only for players who opt in; everyone starts from zero on it.
+
 ## Not tested yet
+- The balance of the two whales (breath, duel, pod, how fast levels come) was set by test runs with travel skipped, not by long play
 - The strength of predators and shark hunters was set by test runs, not by long play; it may need tuning
 - Real phones, tablets and gamepads (touch was only simulated in a desktop browser)
 - Firefox and Safari; GPUs other than the RTX 5070 Laptop

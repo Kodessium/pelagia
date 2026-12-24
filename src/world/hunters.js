@@ -6,6 +6,7 @@ import { Build, MAT as Q } from './build.js';
 import { lit } from './optics.js';
 import { K } from './fx.js';
 import { clamp, damp, smooth } from '../core/noise.js';
+import { CAST } from '../data/characters.js';
 const { sin: S, cos: C, PI, hypot, max, min, atan2, abs, random: rnd, exp } = Math, rr = (a, b) => a + (b - a) * rnd(), wrap = a => atan2(S(a), C(a)), TYPE = 'sharkHunter';
 const ROPE = 13, MAXB = 3, HID = 25, SEG = 14, SIDES = 5; // rope length in metres; barrels at once; seconds out of sight that end the hunt
 const YE = [.82, .52, .03], BK = [.02, .022, .025], ST = [.55, .57, .6], WD = [.34, .22, .12];
@@ -34,7 +35,7 @@ export class Hunters {
     const post = [0, v.c.solid.H.top(1) + .06 + .92, v.c.solid.H.z(1) + 2.28]; this.piv = new THREE.Group(); this.piv.position.set(...post); this.piv.rotation.order = 'YXZ'; this.gun = new THREE.Mesh(this.gunG, this.gunM); this.load = new THREE.Mesh(this.gunH, this.gunM); this.load.position.z = .55; this.piv.add(this.gun, this.load); v.o.add(this.piv); g.emit('hunters', v); return true;
   }
   get gunner() { return this.v?.people.find(p => p.s[2] > this.v.len * .5) ?? null; }
-  get peril() { const v = this.v; return this.on && v ? { x: v.x, y: 1.5, z: v.z, d: v.d ?? 0, hot: this.aim > 0, n: 'Shark hunters', L: v.len, hp: this.hp, far: 190 } : null; }
+  get peril() { const v = this.v; return this.on && v ? { x: v.x, y: 1.5, z: v.z, d: v.d ?? 0, hot: this.aim > 0, n: CAST[this.g.shark.kind].men, L: v.len, hp: this.hp, far: 190 } : null; }
   /** The boat was rammed or bitten. The engines at the stern are its weak spot. */
   #hitBoat(v) { if (!this.on || v !== this.v || this.sore > this.g.time) return; const s = this.g.shark, P = s.head, c = C(v.yaw), n = S(v.yaw), z = (P.x - v.x) * n + (P.z - v.z) * c, aft = z < -v.len * .34, k = clamp(s.L / 3.4, .5, 1.6); this.sore = this.g.time + .9; this.hp -= (aft ? .30 : .10) * k; this.cool = max(this.cool, 2.2); if (aft) { this.g.sound('hull', P.x, P.y, P.z, 1); this.g.fx.burst(K.bubble, P.x, P.y, P.z, 60, { spread: .5, jit: 1, size: .03, life: 2.4 }); if (this.hp > 0) this.g.emit('say', { t: 'Engine hit', d: this.hp < .45 ? 'One more bite and they are adrift.' : 'Keep at it. They cannot chase you without engines.' }); } if (this.hp <= 0) this.end('wreck'); }
   /** A barrel comes off. */

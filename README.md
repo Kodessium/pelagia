@@ -1,6 +1,6 @@
 # Pelagia
 
-Be a shark in the real oceans of Earth. A 3D open-world game that runs in the browser: pick a sea on the globe, dive in, hunt, survive and complete missions among the animals that really live there.
+Be a shark, an orca or a sperm whale in the real oceans of Earth. A 3D open-world game that runs in the browser: choose who you are, pick a sea on the globe, dive in, hunt, survive and complete missions among the animals that really live there.
 
 **Play: https://kodessium.github.io/pelagia/**
 
@@ -16,7 +16,9 @@ Use a current version of Chrome or Edge with hardware acceleration on. It runs o
 | Rise, sink | Space, Ctrl |
 | Burst | Shift |
 | Bite | Click or E |
-| Electric sense | F |
+| Electric sense (shark), echolocation (whales) | F |
+| Send your pod after what you look at (orca) | Q |
+| Hang upright (whales) | Look straight up near the surface and hold S |
 | Next camera, pick camera | V, 1 to 4 |
 | Sonar range | R |
 | Hide instruments | H |
@@ -25,16 +27,26 @@ Use a current version of Chrome or Edge with hardware acceleration on. It runs o
 
 Gamepads and touch screens work too, but have had little testing.
 
+## Who you can be
+
+| | What is different |
+| --- | --- |
+| Shark | 19 species. Electric sense, territory, cleaning stations, and you can change species between dives. |
+| Orca | Breathes air. Hunts with a family of three, washes seals off the ice with its wave, herds fish, finds prey by echo. |
+| Sperm whale | Holds its breath for minutes, dives past 1,000 m by the light of its own clicks, and fights giant squid. |
+
+You can keep two characters, each with its own level, badges, missions and checkpoints.
+
 ## What is in it
 
 - 28 dive regions and any other sea on the globe, with the real sea floor, water temperature and currents.
-- 19 playable sharks that grow as you live, and sea life limited to the species found in each region and depth.
+- Three kinds of character that grow as you live, and sea life limited to the species found in each region and depth.
 - You can bite anything, and leap at people who stand at the edge of a boat.
 - A species catalogue: 441 animals in 3D with their real size, weight, depth, lifespan, food, range and conservation status, where to meet them, and which ones you have met.
-- A profile page with your whole life in numbers, a map of the seas you have visited, and 20 badges in 74 steps.
-- Three profiles with levels, automatic and manual checkpoints, and saves you can download and load on another computer. Everything stays in your browser.
+- A profile page with your whole life in numbers, a map of the seas you have visited, and badges of its own for each kind of character: 74 steps for the shark, 66 for the orca, 63 for the sperm whale.
+- Automatic and manual checkpoints, and saves you can download and load on another computer. Everything stays in your browser.
 - Working boats and ships with crew, guests and divers who react to you.
-- Bigger sharks, orcas and other predators that attack you, and shark hunters with harpoons to escape from.
+- Bigger sharks, orcas and other rivals that attack you, and shark hunters or whale poachers with harpoons to escape from.
 - Weather, day and night, sonar, electric sense and missions.
 
 ## Run it yourself
@@ -46,7 +58,7 @@ npm run dev
 
 `npm run build` writes the finished game to `dist`. Every push to `main` builds and publishes it through `.github/workflows/pages.yml`.
 
-Useful address options: `?r=<region>` starts in a region, `?tier=ultra|high|medium|low` sets the quality, `?webgl` forces WebGL 2. [PROGRESS.md](PROGRESS.md) has the design decisions and what has been tested.
+Useful address options: `?r=<region>` starts in a region (add `&s=orca` or `&s=spermWhale` when you have no character yet), `?tier=ultra|high|medium|low` sets the quality, `?webgl` forces WebGL 2. [PROGRESS.md](PROGRESS.md) has the design decisions and what has been tested.
 
 ## Sources and credits
 

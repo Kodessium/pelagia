@@ -9,7 +9,7 @@ import { clamp, damp } from '../core/noise.js';
 const { sin: S, cos: C, PI } = Math, D = PI / 180, v3 = (x, y, z) => new THREE.Vector3(x, y, z), Y0 = -4;
 const T = uniform(0), LIT = uniform(1), ASP = uniform(1.6);
 // Clear tropical water at mid-morning, a few metres down. The game's own values are put back after every picture.
-const LOOK = { kd: v3(...WATER.I.kd), c: v3(...WATER.I.c), b: v3(...WATER.I.b), sunDir: v3(-.42, .80, .43).normalize(), sunDirW: v3(-.31, .89, .32).normalize(), sun: v3(5.4, 5.1, 4.5), sky: v3(.5, .7, .84), down: v3(4.3, 4.2, 4), bounce: v3(.32, .34, .3), caustic: .75, scoto: 0, sense: 0, storm: 0 };
+const LOOK = { kd: v3(...WATER.I.kd), c: v3(...WATER.I.c), b: v3(...WATER.I.b), sunDir: v3(-.42, .80, .43).normalize(), sunDirW: v3(-.31, .89, .32).normalize(), sun: v3(5.4, 5.1, 4.5), sky: v3(.5, .7, .84), down: v3(4.3, 4.2, 4), bounce: v3(.32, .34, .3), caustic: .75, scoto: 0, sense: 0, echoK: 0, storm: 0 };
 export class Portrait {
   constructor(renderer) {
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(24, 1, .01, 400); this.yaw = -.5; this.spin = .22; this.box = { x: .5, y: .5, w: .6, h: .6 }; this.ph = 0; this.fade = 0; this.zoom = 1;

@@ -1,5 +1,6 @@
 // Loads the packed real-world datasets and answers planet-wide queries (depth, temperature, currents).
 import { REGIONS, REGION_BY_ID } from './regions.js';
+import { CAST } from './characters.js';
 import { gcKm } from '../core/geo.js';
 const url = f => `${import.meta.env.BASE_URL}data/${f}`;
 async function gunzip(f) { const r = await fetch(url(f)); if (!r.ok) throw new Error(`Missing data file ${f}. Run "npm run data".`); if (/html/.test(r.headers.get('content-type') ?? '')) throw new Error(`Data file ${f} is missing. Run "npm run data" and restart the server`); const b = new Uint8Array(await r.arrayBuffer()); if (b[0] !== 0x1f || b[1] !== 0x8b) return b; return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
@@ -28,6 +29,16 @@ export const earth = {
   tempAt(depth, surface, region) { const deep = region?.id === 'redsea' ? 21.7 : region?.id === 'mediterranean' ? 13.2 : Math.min(surface, 1.6), mix = region?.thermocline ?? 50; if (depth < mix * .5) return surface - depth / mix * .6; const d = depth - mix * .5; return deep + (surface - .3 - deep) * (.55 * Math.exp(-d / (mix * 1.1)) + .45 * Math.exp(-d / 620)); },
   siteOf(region) { const k = REGIONS.indexOf(region), m = this.patchMeta.regions[k]; return { k, ...m, month: MONTH[region.id] ?? 7 }; },
   patchNear(lat, lon) { let best = null, bd = 1e9; REGIONS.forEach((r, k) => { const d = gcKm(lat, lon, r.lat, r.lon); if (d < bd) { bd = d; best = k; } }); return bd < 26 ? best : -1; },
+  /** A region as this player meets it. Nobody who breathes air starts in the dark, and a sperm whale starts over deep water, off the coast. */
+  waters(r, play) {
+    if (!play?.air || r.wet) return r; const id = play.kind, deep = CAST[id].offshore ?? 0, c = r.wet0 ??= {}; if (c[id]) return c[id]; if (!deep && !r.startDepth) return r;
+    const at = r.id === 'custom' ? [r.lat, r.lon, r.site.depth, 0] : deep ? this.offshore(r, deep) : [r.lat, r.lon, r.site.depth, 0]; const [lat, lon, depth, km] = at, t = this.surfaceTemp(lat, lon, 7), fauna = localFauna(r.fauna, lat, lon, t, depth); if (deep) for (const f of ABYSS) if (!fauna.some(o => o[0] === f[0])) fauna.push(f);
+    return c[id] = { ...r, wet: r, off: [lat, lon], km, startDepth: undefined, site: { kind: r.id !== 'custom' && !km ? r.site.kind : depth > 1200 ? 'open' : r.site.kind, depth: Math.round(depth) }, fauna, megaSchool: undefined };
+  },
+  /** The nearest water at least that deep, with room around it: [lat, lon, depth, km from the region]. */
+  offshore(r, min) {
+    for (let d = 0; d < 900; d += 8) for (let k = 0, n = Math.max(1, Math.round(d / 5)); k < n; k++) { const a = k / n * 2 * Math.PI, la = r.lat + Math.cos(a) * d / 111, lo = r.lon + Math.sin(a) * d / 111 / Math.cos(r.lat * Math.PI / 180), e = -this.elevation(la, lo); if (e >= min && [[.07, 0], [-.07, 0], [0, .1], [0, -.1]].every(([u, v]) => -this.elevation(la + u, lo + v) > min * .85)) return [la, lo, e, d]; } return [r.lat, r.lon, r.site.depth, 0];
+  },
   // Any point in any sea: pick the closest region by distance, climate and basin, then adapt it to the real local depth.
   regionFor(lat, lon) {
     const near = this.patchNear(lat, lon); if (near >= 0) return { region: REGIONS[near], custom: false };
@@ -48,9 +59,10 @@ export function basin(lat, lon) {
   const coast = lat < 9 ? -74 : lat < 18 ? -80 - (lat - 9) * 1.9 : -100; if (lon > coast && lon < 20) return 'A'; return lon <= coast && lon > -128 ? 'E' : 'I';
 }
 // Species found right around the world in suitable water. All others stay in their own basin, near where they really live.
-const WIDE = new Set('yellowfinTuna skipjack sunfish spermWhale blueMarlin wahoo mahi swordfish blueShark shortfinMako commonDolphin humpback orca finWhale blueWhale leatherback loggerhead greenTurtle hawksbill bottlenose spinnerDolphin stripedDolphin rissosDolphin whaleShark oceanicManta scallopedHammerhead oceanicWhitetip silkyShark flyingFish lanternfish moonJelly manOWar almacoJack duskyShark sandbarShark brydesWhale minke hatchetfish anglerfish viperfish gulperEel vampireSquid dumboOctopus siphonophore giantSquid grenadier deepJelly combJelly goblinShark frilledShark bigfinSquid'.split(' '));
+const WIDE = new Set('shortfinPilot longfinPilot falseKiller cuviersBeaked albacore bigeyeTuna oarfish yellowfinTuna skipjack sunfish spermWhale blueMarlin wahoo mahi swordfish blueShark shortfinMako commonDolphin humpback orca finWhale blueWhale leatherback loggerhead greenTurtle hawksbill bottlenose spinnerDolphin stripedDolphin rissosDolphin whaleShark oceanicManta scallopedHammerhead oceanicWhitetip silkyShark flyingFish lanternfish moonJelly manOWar almacoJack duskyShark sandbarShark brydesWhale minke hatchetfish anglerfish viperfish gulperEel vampireSquid dumboOctopus siphonophore giantSquid grenadier deepJelly combJelly goblinShark frilledShark bigfinSquid'.split(' '));
 // Regional animals that do range far offshore; over deep water nothing else from a coast or reef appears.
 const OFFSHORE = new Set('bluefinTuna bluefinTunaS blackfinTuna sockeye pacificHerring atlanticHerring atlanticMackerel atlanticSalmon dallsPorpoise southernRight krill antMinke emperorPenguin gentooPenguin humboldtSquid mauveStinger chileanDevilRay blueJackMackerel jackMackerel southernSardine mackerelScad cobia baskingShark bowhead narwhal beluga ringedSeal crabeaterSeal weddellSeal leopardSeal greenlandShark arcticCod capeGannet spottedDolphin duskyDolphin grayTrigger puffin longnoseFurSeal lionsMane'.split(' '));
+/* what a sperm whale goes down for, and what lives beside it */ const ABYSS = [['giantSquid', .85], ['spermWhale', .8], ['lanternfish', .8], ['hatchetfish', .5], ['vampireSquid', .4], ['anglerfish', .4], ['viperfish', .4], ['siphonophore', .5], ['deepJelly', .4], ['grenadier', .5], ['sixgill', .3]];
 const DEEP = new Set('spermWhale lanternfish hatchetfish anglerfish viperfish gulperEel vampireSquid dumboOctopus siphonophore giantSquid grenadier deepJelly goblinShark frilledShark bigfinSquid humboldtSquid giantIsopod'.split(' '));
 const BLACK_SEA = 'commonDolphin bottlenose harborPorpoise moonJelly spinyDogfish mullet'.split(' ');
 const OPEN = { warm: ['yellowfinTuna', 'skipjack', 'mahi', 'flyingFish', 'spinnerDolphin', 'silkyShark', 'lanternfish', 'wahoo', 'loggerhead'], mild: ['commonDolphin', 'blueShark', 'sunfish', 'finWhale', 'lanternfish', 'shortfinMako', 'moonJelly'], cold: ['finWhale', 'minke', 'orca', 'humpback', 'moonJelly', 'lanternfish', 'combJelly'] };

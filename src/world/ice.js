@@ -33,7 +33,9 @@ export class Ice {
       o.x = f.x; o.y = f.y; o.z = f.z; o.sh = this.sets[f.set].shape; o.w = f.s * (.8 + f.ph * .3); o.reach = hypot(o.sh.rad * mx(f.s, o.w), f.h * 1.1); const l0 = hypot(f.ux, 1, f.uz), ux = f.ux / l0, uy = 1 / l0, uz = f.uz / l0, fx = S(f.yaw), fz = C(f.yaw); let rx = uy * fz, ry = uz * fx - ux * fz, rz = -uy * fx; const n = hypot(rx, ry, rz); rx /= n; ry /= n; rz /= n; o.m = [rx, ry, rz, ux, uy, uz, ry * uz - rz * uy, rz * ux - rx * uz, rx * uy - ry * ux]; L.push(o); }
   }
   /** The shark ran into ice: thin floes give way, the rest does not. */
-  knock(e, speed) { const f = e.f, P = this.game.shark; if (!e.big && f.s < 3 && speed > 3) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = hypot(dx, dz) || 1; f.uz += .3; f.x += dx / d * .6; f.z += dz / d * .6; } }
+  knock(e, speed) { const f = e.f, P = this.game.shark; if (!e.big && f.s < 3 && speed > 3) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = hypot(dx, dz) || 1; this.tip(f, dx / d * .8, dz / d * .8); f.x += dx / d * .6; f.z += dz / d * .6; } }
+  /** A push that tips a floe toward (x,z). */
+  tip(f, x, z) { const r = f.rock ??= { x: 0, z: 0, vx: 0, vz: 0, t: 0 }; r.t = 0; r.vx += x; r.vz += z; }
   // Is there a roof of ice over this point?
   over(x, z, r = 0) { for (const f of this.fl ?? []) if (hypot(f.x - x, f.z - z) < f.s * .92 + r) return f; return null; }
   near(x, z, r) { let b = null, m = r; for (const f of this.bergs) { const d = hypot(f.x - x, f.z - z) - f.s * .7; if (d < m) { m = d; b = f; } } return b; }
@@ -41,7 +43,7 @@ export class Ice {
     if (!this.k) return; for (const s of this.sets) s.n = 0; const P = W.player, oc = this.game.ocean, R = this.R, wx = W.cur.x * .5 + W.wx * .006, wz = W.cur.z * .5 + W.wz * .006;
     for (const L of [this.fl, this.bergs]) for (const f of L) {
       const b = L === this.bergs; f.x += wx * dt * (b ? .4 : 1); f.z += wz * dt * (b ? .4 : 1); f.yaw += f.w * dt; const RR = b ? 340 : R; let dx = f.x - P.x, dz = f.z - P.z; if (dx > RR) f.x -= 2 * RR; else if (dx < -RR) f.x += 2 * RR; if (dz > RR) f.z -= 2 * RR; else if (dz < -RR) f.z += 2 * RR; dx = f.x - P.x; dz = f.z - P.z; const d = hypot(dx, dz), S1 = this.sets[f.set]; if (S1.n >= S1.cap) continue;
-      if (!b && d < 90) { const e = f.s * .6, h0 = oc.height(f.x, f.z, 1), hx = oc.height(f.x + e, f.z, 1), hz = oc.height(f.x, f.z + e, 1), k = 1 - Math.exp(-dt * 2.4); f.y += (h0 * .85 - f.y) * k; f.ux += (-(hx - h0) / e * .7 - f.ux) * k; f.uz += (-(hz - h0) / e * .7 - f.uz) * k; }
+      if (!b && d < 90) { const e = f.s * .6, h0 = oc.height(f.x, f.z, 1), hx = oc.height(f.x + e, f.z, 1), hz = oc.height(f.x, f.z + e, 1), k = 1 - Math.exp(-dt * 2.4); f.y += (h0 * .85 - f.y) * k; f.sx = (f.sx ?? 0) + (-(hx - h0) / e * .7 - (f.sx ?? 0)) * k; f.sz = (f.sz ?? 0) + (-(hz - h0) / e * .7 - (f.sz ?? 0)) * k; f.ux = f.sx; f.uz = f.sz; if (f.rock) { const r = f.rock, w = 26 / (2 + f.s); /* it swings back and settles */ r.t += dt; r.vx += (-r.x * w - r.vx * .95) * dt; r.vz += (-r.z * w - r.vz * .95) * dt; r.x += r.vx * dt; r.z += r.vz * dt; f.ux += r.x; f.uz += r.z; if (r.t > 9) f.rock = null; } }
       const i = S1.n++ * 4, [a, u, s] = S1.at.map(q => q.array); a[i] = f.x; a[i + 1] = f.y; a[i + 2] = f.z; a[i + 3] = f.yaw; u[i] = f.ux; u[i + 1] = 1; u[i + 2] = f.uz; u[i + 3] = 0; s[i] = f.s; s[i + 1] = f.h; s[i + 2] = f.s * (.8 + f.ph * .3); s[i + 3] = f.ph * 7;
     }
     for (const s of this.sets) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; for (const a of s.at) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }

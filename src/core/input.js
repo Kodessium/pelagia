@@ -12,7 +12,7 @@ export class Input {
   pressed(...c) { return c.some(x => this.hit.has(x)); }
   read() {
     const o = { yaw: this.mx * .0021 * this.sens, pitch: this.my * .0021 * this.sens, fwd: +this.down('KeyW', 'ArrowUp') - +this.down('KeyS', 'ArrowDown'), side: +this.down('KeyD', 'ArrowRight') - +this.down('KeyA', 'ArrowLeft'), rise: +this.down('Space') - +this.down('ControlLeft', 'KeyC'), sprint: this.down('ShiftLeft', 'ShiftRight', 'Sprint'), bite: this.pressed('Bite', 'KeyE'), sense: this.down('KeyF'), wheel: this.wheel }; this.mx = this.my = this.wheel = 0;
-    const g = navigator.getGamepads?.()[0]; if (g) { const dz = v => Math.abs(v) < .14 ? 0 : v, b = g.buttons; o.side += dz(g.axes[0]); o.fwd += -dz(g.axes[1]); o.yaw += dz(g.axes[2]) * .045; o.pitch += dz(g.axes[3]) * .035; o.sprint ||= b[7]?.pressed || b[10]?.pressed; o.bite ||= b[0]?.pressed && !this.gb; this.gb = b[0]?.pressed; o.sense ||= b[4]?.pressed; o.rise += +(b[3]?.pressed ?? 0) - +(b[1]?.pressed ?? 0); if (b[8]?.pressed && !this.gv) this.hit.add('KeyV'); this.gv = b[8]?.pressed; }
+    const g = navigator.getGamepads?.()[0]; if (g) { const dz = v => Math.abs(v) < .14 ? 0 : v, b = g.buttons; o.side += dz(g.axes[0]); o.fwd += -dz(g.axes[1]); o.yaw += dz(g.axes[2]) * .045; o.pitch += dz(g.axes[3]) * .035; o.sprint ||= b[7]?.pressed || b[10]?.pressed; o.bite ||= b[0]?.pressed && !this.gb; this.gb = b[0]?.pressed; o.sense ||= b[4]?.pressed; o.rise += +(b[3]?.pressed ?? 0) - +(b[1]?.pressed ?? 0); if (b[8]?.pressed && !this.gv) this.hit.add('KeyV'); this.gv = b[8]?.pressed; if (b[2]?.pressed && !this.gq) this.hit.add('KeyQ'); this.gq = b[2]?.pressed; }
     return o;
   }
   end() { this.hit.clear(); }
