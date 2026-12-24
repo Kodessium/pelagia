@@ -11,6 +11,7 @@ import { Flora, setFloatSampler } from '../world/flora.js';
 import { FX, K } from '../world/fx.js';
 import { Weather } from '../world/weather.js';
 import { Vessels } from '../world/vessels.js';
+import { HERO } from '../life/creatures.js';
 import { Ice } from '../world/ice.js';
 import { Wreck } from '../world/wreck.js';
 import { Missions } from './missions.js';
@@ -26,11 +27,11 @@ export class Game {
   on(t, f) { (this.listeners[t] ??= []).push(f); return this; }
   emit(t, d) { for (const f of this.listeners[t] ?? []) f(d); }
   async boot(canvas, { webgl, tier, progress = () => {} } = {}) {
-    const st = this.st = await new Stage().init(canvas, { webgl, tier }); tex.noise = makeNoiseTexture(); let a = 0, b = 0; const up = () => progress(a * .7 + b * .3); await Promise.all([earth.load(v => { a = v; up(); }), loadSeabedTextures(st.T.tex).then(() => { b = 1; up(); })]);
+    const st = this.st = await new Stage().init(canvas, { webgl, tier }); tex.noise = makeNoiseTexture(); HERO.size = st.tier === 'ultra' || st.tier === 'high' ? 2048 : 1024; let a = 0, b = 0; const up = () => progress(a * .7 + b * .3); await Promise.all([earth.load(v => { a = v; up(); }), loadSeabedTextures(st.T.tex).then(() => { b = 1; up(); })]);
     this.sky = new Sky(st.renderer); const oc = this.ocean = new Ocean(st.renderer, st.T); this.terrain = new Terrain(st.scene); const disp = p => { const [a, b] = oc.casc, [s, t] = oc.uShift; return vec3(0).add(texture(a.disp, p.add(s).div(a.L)).level(0).xyz).add(texture(b.disp, p.add(t).div(b.L)).level(0).xyz); }; setFloatSampler(disp);
     this.flora = new Flora(st.scene, this.terrain, st.T.flora); this.fx = new FX(st.scene, { snow: st.tier === 'low' ? 2000 : st.tier === 'medium' ? 3600 : 5600, disp }); st.scene.add(this.sky.mesh, oc.mesh); st.build(); this.input = new Input(canvas); this.rig = new Rig(st.camera); this.weather = new Weather();
     const g = this, T = this.terrain; this.W = { t: 0, player: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, v: 0, vx: 0, vz: 0, L: 4, max: 10, live: true, calm: false }, cur: { x: .1, z: 0 }, wx: 3, wz: 1, vis: 60, glow: 0, danger: true, temp: 25, waveC: 0, stormK: 0, fx: this.fx, flora: this.flora, ground: (x, z) => T.ground(x, z), exact: (x, z) => T.height(x, z), wave: (x, z) => oc.height(x, z), splash: (x, y, z, v, L) => { g.fx.splash(x, y, z, v, L); g.sound('splash', x, y, z, clamp(v * L / 30, .08, 1)); }, sound: (...a) => g.sound(...a), emit: (t, d) => g.emit(t, d), vessels: null };
-    this.fauna = new Fauna(st.scene, this.W, st.T.fish); this.vessels = this.W.vessels = new Vessels(st.scene); this.ice = this.W.ice = new Ice(st.scene); this.wreck = new Wreck(st.scene); this.missions = new Missions(this); this.on('hurt', h => this.hurt(h.d, h.by)); this.last = performance.now(); return this;
+    this.fauna = new Fauna(st.scene, this.W, st.T.fish); this.vessels = this.W.vessels = new Vessels(st.scene, st.tier); this.ice = this.W.ice = new Ice(st.scene); this.wreck = new Wreck(st.scene); this.missions = new Missions(this); this.on('hurt', h => this.hurt(h.d, h.by)); this.last = performance.now(); return this;
   }
   sound(n, x, y, z, v, a) { this.audio?.play(n, x, y, z, v, a); }
   get region() { return this._r; }

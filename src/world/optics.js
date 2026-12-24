@@ -27,7 +27,8 @@ const PLN = 6; // lamps, vents and boat lights
 const plPos = Array.from({ length: PLN }, () => new THREE.Vector4(0, -1e5, 0, 0)), plCol = Array.from({ length: PLN }, () => new THREE.Vector4());
 export const plights = { pos: uniformArray(plPos, 'vec4'), col: uniformArray(plCol, 'vec4'), P: plPos, C: plCol, N: PLN };
 const hullA = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)), hullB = Array.from({ length: 4 }, () => new THREE.Vector4(1, 1, 0, 0));
-export const hulls = { a: uniformArray(hullA, 'vec4'), b: uniformArray(hullB, 'vec4'), A: hullA, B: hullB }; // a: x,z,cos,sin  b: halfLen,halfBeam,draft,on
+const hullC = Array.from({ length: 4 }, () => new THREE.Vector4(1, 1, 1, 1)), hullD = Array.from({ length: 4 }, () => new THREE.Vector4(0, .5, .5, 1));
+export const hulls = { a: uniformArray(hullA, 'vec4'), b: uniformArray(hullB, 'vec4'), c: uniformArray(hullC, 'vec4'), d: uniformArray(hullD, 'vec4'), A: hullA, B: hullB, C: hullC, D: hullD }; // a: x,z,cos,sin  b: halfBeam,halfLen,draft,on  c: hull colour,deck height  d: house centre,halfLen,half width,height
 
 export const tex = { caustic: null, noise: null, sky: null };
 export const sunLight = new THREE.DirectionalLight(0xffffff, 1);
@@ -40,14 +41,16 @@ export function setWater(type) { const w = WATER[type] ?? WATER.IB; target.kd.se
 export const target = { kd: v3(...WATER.IB.kd), c: v3(...WATER.IB.c), b: v3(...WATER.IB.b) };
 export const easeWater = k => { U.kd.value.lerp(target.kd, k); U.c.value.lerp(target.c, k); U.b.value.lerp(target.b, k); };
 
-// Tiling-free animated caustics: two samples of the real refracted-wave pattern, projected along the refracted sun ray.
+// Tiling-free animated caustics: three samples of the real refracted-wave pattern, projected along the refracted sun ray.
 export const causticAt = Fn(([p, depth]) => {
   const q = p.xz.add(U.sunDirW.xz.div(max(U.sunDirW.y, .3)).mul(depth)).add(U.causticShift).toVar();
   const lod = clamp(depth.mul(.055), 0, 4);
   const a = texture(tex.caustic, q.div(U.causticTile)).level(lod).rgb;
   const b = texture(tex.caustic, vec2(q.x.mul(.8).sub(q.y.mul(.6)), q.x.mul(.6).add(q.y.mul(.8))).div(U.causticTile.mul(2.63))).level(lod.add(.6)).rgb;
   const s = smoothstep(0, 1.4, depth).mul(exp(depth.mul(-.034))).mul(U.caustic);
-  return mix(vec3(1), a.mul(.62).add(b.mul(.42)), s);
+  const h = q.div(U.causticTile), f = texture(tex.caustic, vec2(h.x.mul(.53).add(h.y.mul(.85)), h.y.mul(.53).sub(h.x.mul(.85))).mul(2.7)).level(lod.add(.9)).rgb; /* fine net near the surface; the cells widen with depth */
+  const w = smoothstep(26, 5, depth).mul(.44).toVar(), c = a.mul(float(.62).sub(w.mul(.62))).add(b.mul(float(.42).sub(w.mul(.42)))).add(f.mul(w)).toVar(); c.assign(c.mul(1.17).div(c.mul(.17).add(1))); /* bright lines glow, they do not bleach */
+  return mix(vec3(1), c, s);
 });
 const hullShade = Fn(([p, depth]) => { // soft shadow of vessels drifting overhead, also cut into the light shafts
   const q = p.xz.add(U.sunDirW.xz.div(max(U.sunDirW.y, .3)).mul(depth)), s = float(1).toVar();
@@ -55,6 +58,15 @@ const hullShade = Fn(([p, depth]) => { // soft shadow of vessels drifting overhe
   return s;
 });
 export { hullShade };
+// Boats mirrored in the sea: the reflected ray is tested against a hull box and a deckhouse box per vessel.
+export const hullMirror = Fn(([P, R]) => {
+  const out = vec4(0).toVar(), box = (o, d, lo, hi) => { const i = vec3(1).div(select(abs(d).lessThan(1e-4), vec3(1e-4), d)), a = lo.sub(o).mul(i), b = hi.sub(o).mul(i), n = min(a, b), f = max(a, b); return vec2(max(max(n.x, n.y), n.z), min(min(f.x, f.y), f.z)); };
+  Loop(4, ({ i }) => { const b = hulls.b.element(i); If(b.w.greaterThan(.5), () => {
+    const a = hulls.a.element(i), c = hulls.c.element(i), e = hulls.d.element(i), q = P.xz.sub(a.xy), o = vec3(q.x.mul(a.z).sub(q.y.mul(a.w)), P.y, q.x.mul(a.w).add(q.y.mul(a.z))), d = vec3(R.x.mul(a.z).sub(R.z.mul(a.w)), R.y, R.x.mul(a.w).add(R.z.mul(a.z)));
+    const h = box(o, d, vec3(b.x.negate(), -1, b.y.negate()), vec3(b.x, c.w, b.y)), k = box(o, d, vec3(e.z.negate(), 0, e.x.sub(e.y)), vec3(e.z, e.w, e.x.add(e.y))), hz = o.z.add(d.z.mul(h.x)).div(b.y), hx = abs(o.x.add(d.x.mul(h.x))).div(b.x);
+    const inH = step(max(h.x, 0), h.y).mul(smoothstep(1.12, .92, hx.add(smoothstep(.45, 1, hz)))), inK = step(max(k.x, 0), k.y); out.assign(mix(out, vec4(vec3(.62), 1), inK)); out.assign(mix(out, vec4(c.rgb, 1), inH));
+  }); }); return out;
+});
 
 // Radiance the water itself sends along dir, integrated over len metres from depth z0 (closed form).
 export const inscatter = Fn(([dir, z0, len]) => {
@@ -70,7 +82,7 @@ export const envRadiance = Fn(([dir, depth]) => {
   const E = U.down.mul(exp(U.kd.mul(depth).negate())), up = smoothstep(-.25, .95, dir.y);
   const low = E.mul(exp(U.kd.mul(-7))).mul(.085).add(E.mul(U.bounce).mul(.10).mul(smoothstep(.2, -1, dir.y)));
   const under = mix(low, E.mul(.62), up.mul(up));
-  const above = mix(U.haze.mul(.32), U.sky.mul(1.15), smoothstep(-.1, .5, dir.y));
+  const above = mix(U.haze.mul(.40), U.sky.mul(1.15), smoothstep(-.1, .5, dir.y));
   return select(depth.greaterThan(0), under, above);
 });
 const ggx = Fn(([nh, a]) => { const a2 = a.mul(a), d = nh.mul(nh).mul(a2.sub(1)).add(1); return a2.div(d.mul(d).mul(3.1416)); });
@@ -91,7 +103,8 @@ export const lit = o => {
     const nl = dot(N, L), dif = clamp(nl.add(wrap).div(wrap.add(1)), 0, 1), back = clamp(nl.negate().add(.3).div(1.3), 0, 1).mul(trans);
     // Ambient: two-lobe irradiance from the radiance field plus light bounced off the seabed.
     const up = envRadiance(vec3(0, 1, 0), depth), dn = envRadiance(vec3(0, -1, 0), depth), hz = envRadiance(vec3(1, .05, 0), depth);
-    const w = N.y.mul(.5).add(.5), amb = mix(mix(dn, hz, smoothstep(0, .5, w)), up, smoothstep(.35, 1, w)).mul(ao).mul(mix(float(1), float(1).sub(beam.mul(.25)), under));
+    const w = N.y.mul(.5).add(.5), amb = mix(mix(dn, hz, smoothstep(0, .5, w)), up, smoothstep(.35, 1, w)).mul(ao).mul(mix(float(1), float(1).sub(beam.mul(.25)), under)).toVar();
+    if (o.fill) amb.addAssign(up.mul(o.fill).mul(smoothstep(.85, 0, w)).mul(ao).mul(under)); /* light scattered back up onto pale bellies */
     const col = alb.mul(sunE.mul(.66).mul(dif.add(back)).add(amb)).toVar();
     col.addAssign(alb.mul(trans).mul(up).mul(.35).mul(ao));
     // Specular: sun lobe + reflected radiance field with roughness-aware Fresnel.

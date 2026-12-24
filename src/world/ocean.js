@@ -2,7 +2,7 @@
 // the same waves on the CPU for buoyancy, real refraction caustics, and the two-sided water surface.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, uniform, uniformArray, texture, uv, float, int, vec2, vec3, vec4, sin, cos, exp, dot, max, min, mix, normalize, pow, smoothstep, select, reflect, abs, clamp, length, sqrt, positionGeometry, positionLocal, positionWorld, cameraPosition, cameraFar, cameraNear, frontFacing, varying, varyingProperty, screenUV, viewportSharedTexture, viewportDepthTexture, perspectiveDepthToViewZ, dFdx, dFdy, fract, floor, attribute, step } from 'three/tsl';
-import { U, tex, inscatter, waterFog, hullShade } from './optics.js';
+import { U, tex, inscatter, waterFog, hullShade, hullMirror } from './optics.js';
 import { rng } from '../core/noise.js';
 import { skyLookup } from './sky.js';
 
@@ -71,7 +71,7 @@ export class Ocean {
       const foam = clamp(crest.mul(smoothstep(.25, .7, fn.add(crest.mul(.35)))).add(smoothstep(.72, .95, fn).mul(U.storm).mul(.3)), 0, 1).toVar();
       If(frontFacing, () => { // seen from the air
         const Nv = normalize(mix(N, vec3(0, 1, 0), lost.mul(.45))), nv = clamp(dot(Nv, I.negate()), .015, 1), F = float(.02).add(pow(float(1).sub(nv), 5).mul(.98)).mul(mix(1, .72, lost)).toVar();
-        const R = reflect(I, Nv).toVar(); R.y.assign(abs(R.y).add(.015)); const refl = skyLookup(normalize(R), lost.mul(3.5).add(.6));
+        const R = reflect(I, Nv).toVar(); R.y.assign(abs(R.y).add(.015)); const refl = skyLookup(normalize(R), lost.mul(3.5).add(.6)).toVar(), hm = hullMirror(P, normalize(R)).toVar(); refl.assign(mix(refl, hm.rgb.mul(U.sun.mul(max(U.sunDir.y, 0)).mul(.24).add(U.sky.mul(.62))), hm.w.mul(.92)));
         const H = normalize(U.sunDir.sub(I)), nh = clamp(dot(Nv, H), 0, 1), a = mix(float(.055), float(.24), lost), a2 = a.mul(a), q = nh.mul(nh).mul(a2.sub(1)).add(1), gl = a2.div(q.mul(q).mul(3.14));
         const off = N.xz.mul(vec2(1, 1)).mul(.11).div(d.mul(.06).add(1)), su = clamp(screenUV.add(off), .002, .998), refr = sceneTex.sample(su).level(0).rgb;
         const sss = U.down.mul(U.b).mul(vec3(1.2, 3.6, 3.2)).mul(clamp(hgt.mul(.32).add(.22), 0, 1.4)).mul(pow(clamp(dot(I, U.sunDir.mul(vec3(1, 0, 1))), 0, 1), 3).mul(2.4).add(.35));

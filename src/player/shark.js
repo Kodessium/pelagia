@@ -31,7 +31,7 @@ export class Shark {
     const sprinting = wantSprint && this.speed > cruise * 1.3; this.sprinting = sprinting; this.stamina = clamp(this.stamina + dt * (sprinting ? -.105 / this.endur : this.air ? 0 : .052 * this.endur * (this.speed < cruise ? 1.25 : 1)));
     this.beat = .55 + this.speed / this.max * (3.1 / Math.pow(this.L / 2.6, .45)) + (this.air ? 1.4 : 0); this.phase += dt * this.beat * 5.2; const amp = clamp(.42 + this.speed / this.max * .6 + this.lunge * .5, .3, 1.35);
     this.roll = damp(this.roll, clamp(-this.yv * .34 * (.5 + this.speed / this.max), -.95, .95), 3.6, dt); this.bend = damp(this.bend, clamp(this.yv * .42, -.9, .9), 5, dt);
-    if (this.biteT > 0) this.biteT -= dt; this.lunge = Math.max(0, this.lunge - dt * 3.4); const q = 1 - this.biteT / .62; this.jaw = this.biteT > 0 ? (q < .38 ? smooth(0, .3, q) : 1 - smooth(.42, .72, q)) : damp(this.jaw, .035, 8, dt); this.shake = Math.max(0, this.shake - dt * 1.8);
+    if (this.biteT > 0) this.biteT -= dt; this.lunge = Math.max(0, this.lunge - dt * 3.4); const q = 1 - this.biteT / .62; this.jaw = this.biteT > 0 ? (q < .38 ? smooth(0, .3, q) : 1 - smooth(.42, .72, q)) : damp(this.jaw, .055 + .025 * Math.sin(this.phase * .23), 8, dt); this.shake = Math.max(0, this.shake - dt * 1.8);
     this.depth = Math.max(0, wave - p.y); this.wave = wave; this.amp = amp; this.head.copy(p).addScaledVector(this.f, this.L * .43);
   }
   draw(show) { const b = this.batch, p = this.pos, f = this.f; b.begin(); if (show) b.add(p.x, p.y, p.z, this.L, f.x, f.y, f.z, this.roll, this.phase, this.amp, this.bend, .5, 1, this.jaw + this.shake * .3, 1, 0); b.end(); }
