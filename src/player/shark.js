@@ -16,14 +16,15 @@ export class Shark {
     // Steering inertia: the body has to come round, so input goes to angular velocity.
     const sy = steer ? inp.yaw / Math.max(dt, .004) : 0, sp = steer ? inp.pitch / Math.max(dt, .004) : 0, lim = 2.7 * small, side = steer ? inp.side : 0;
     this.yv = damp(this.yv, clamp(sy, -lim * 1.6, lim * 1.6) + side * lim * .55, 9, dt); this.pv = damp(this.pv, clamp(sp, -lim * 1.2, lim * 1.2), 9, dt);
-    const p = this.pos, wave = w.wave(p.x, p.z), wasAir = this.air; this.air = p.y > wave + this.L * .10; const depth = wave - p.y;
+    const p = this.pos, wave = w.wave(p.x, p.z), wasAir = this.air, over = p.y - wave; // Only a real jump leaves the water: a fast shark at the surface rides through the crests instead of skipping over each one.
+    this.air = wasAir ? over > this.L * .02 : over > this.L * .06 && this.vel.y > 2.4; if (!this.air && over > this.L * .06) { p.y += (wave + this.L * .06 - p.y) * (1 - Math.exp(-dt * 9)); this.vel.y = Math.min(this.vel.y, .6); if (this.pitch > .1 && !(inp.rise > 0 && wantSprint)) this.pitch = damp(this.pitch, .1, 3, dt); } const depth = wave - p.y;
     if (!this.air) {
-      this.airT = 0; this.yaw -= this.yv * dt; this.pitch = clamp(this.pitch - this.pv * dt + (steer ? inp.rise : 0) * dt * 1.1, -1.45, 1.45);
+      this.yaw -= this.yv * dt; this.pitch = clamp(this.pitch - this.pv * dt + (steer ? inp.rise : 0) * dt * 1.1, -1.45, 1.45);
       if (!inp.pitch && !inp.rise && Math.abs(this.pv) < .05) this.pitch = damp(this.pitch, clamp(this.pitch, -1.2, 1.2) * .96, .5, dt);
       this.speed = damp(this.speed, target, target > this.speed ? 1.5 : .75, dt); this.forward(this.f); const v = this.vel, k = 1 - Math.exp(-dt * 4.2); v.x += (this.f.x * this.speed - v.x) * k; v.y += (this.f.y * this.speed - v.y) * k; v.z += (this.f.z * this.speed - v.z) * k;
       if (depth < this.L * .16 && this.speed < cruise * 1.35 && this.pitch > -.1) { this.pitch = damp(this.pitch, Math.min(this.pitch, .05), 3, dt); v.y = damp(v.y, (depth - this.L * .07) * 1.6, 5, dt); } // surface tension of a cruising shark: ride just under
       const orb = Math.exp(-Math.max(0, depth) * .16) * w.storm * 2.2; v.x += Math.sin(this.phase * .31 + p.z * .05) * orb * dt * 3; v.y += Math.cos(this.phase * .27 + p.x * .05) * orb * dt * 3;
-      if (wasAir) { this.splash = { p: p.clone(), v: v.length() }; this.speed = Math.min(this.speed, v.length()); }
+      if (wasAir) { if (this.airT > .2) this.splash = { p: p.clone(), v: v.length(), t: this.airT }; this.speed = Math.min(this.speed, v.length()); this.airT = 0; }
     } else { this.vel.y -= 9.81 * dt; this.airT += dt; const v = this.vel, s = v.length(); const ty = Math.atan2(-v.x, -v.z), tp = Math.asin(clamp(v.y / Math.max(s, .1), -1, 1)); this.pitch = damp(this.pitch, tp, 1.7, dt); this.yaw -= this.yv * dt * .35; if (!wasAir) this.leap = { p: p.clone(), v: s }; void ty; this.forward(this.f); }
     p.addScaledVector(this.vel, dt).addScaledVector(w.current, this.air ? 0 : dt);
     // Seabed: slide along the slope, clearing it by the belly.
@@ -32,7 +33,7 @@ export class Shark {
     this.beat = .55 + this.speed / this.max * (3.1 / Math.pow(this.L / 2.6, .45)) + (this.air ? 1.4 : 0); this.phase += dt * this.beat * 5.2; const amp = clamp(.42 + this.speed / this.max * .6 + this.lunge * .5, .3, 1.35);
     this.roll = damp(this.roll, clamp(-this.yv * .34 * (.5 + this.speed / this.max), -.95, .95), 3.6, dt); this.bend = damp(this.bend, clamp(this.yv * .42, -.9, .9), 5, dt);
     if (this.biteT > 0) this.biteT -= dt; this.lunge = Math.max(0, this.lunge - dt * 3.4); const q = 1 - this.biteT / .62; this.jaw = this.biteT > 0 ? (q < .38 ? smooth(0, .3, q) : 1 - smooth(.42, .72, q)) : damp(this.jaw, .055 + .025 * Math.sin(this.phase * .23), 8, dt); this.shake = Math.max(0, this.shake - dt * 1.8);
-    this.depth = Math.max(0, wave - p.y); this.wave = wave; this.amp = amp; this.head.copy(p).addScaledVector(this.f, this.L * .43);
+    this.depth = Math.max(0, wave - p.y); this.wave = wave; this.skim = this.air ? 0 : smooth(this.L * .42, this.L * .10, this.depth); this.amp = amp; this.head.copy(p).addScaledVector(this.f, this.L * .43);
   }
   draw(show) { const b = this.batch, p = this.pos, f = this.f; b.begin(); if (show) b.add(p.x, p.y, p.z, this.L, f.x, f.y, f.z, this.roll, this.phase, this.amp, this.bend, .5, 1, this.jaw + this.shake * .3, 1, 0); b.end(); }
 }

@@ -1,8 +1,9 @@
 // Missions, growth and the species log. Each mission is a small state object with goals the HUD can print and point at.
-import { SPECIES } from '../data/species.js';
+import { SPECIES, SAME } from '../data/species.js';
 import { clamp, rng } from '../core/noise.js';
 import { K } from '../world/fx.js';
-const { sin: S, cos: C, hypot, PI, random: rnd, round } = Math, rr = (a, b) => a + (b - a) * rnd(), name = k => SPECIES[k].n, KEY = 'pelagia.save.v1';
+import { XP } from './save.js';
+const { sin: S, cos: C, hypot, PI, random: rnd, round } = Math, rr = (a, b) => a + (b - a) * rnd(), name = k => SPECIES[k].n;
 const plural = n => /fish$|tuna$|salmon$|mackerel$|cod$|krill$|squid$|shrimp$|trevally$|bass$|herring$|sardine$|barracuda$/i.test(n) ? n : /s$/.test(n) ? n : n + 's';
 const M = {
   hunt: { w: 3, can: (m, g) => m.prey().length, make(m, g) { const l = m.prey(), k = l[rnd() * l.length | 0], sp = SPECIES[k], big = sp.L > .8, need = big ? 1 : sp.L > .35 ? 3 : 6; return { t: `Hunt ${big ? 'a ' + name(k).toLowerCase() : plural(name(k).toLowerCase())}`, d: big ? 'Close in from below and behind, then burst. Tired prey is slower.' : 'Strike through the school at speed. Panicked fish at the edge are easiest.', key: k, need, n: 0, r: 1, mark: () => m.nearest(k) }; }, bite(q, r) { if (r.kill && r.sp.key === q.key) q.n += r.n; } },
@@ -17,24 +18,25 @@ const M = {
   explore: { w: 1.1, can: (m, g) => Object.keys(g.region.fauna).length > 3, make(m) { return { t: 'Learn the locals', d: 'Look closely at species you have not met. Each one joins your log.', need: 4, n: 0, r: 1, mark: () => null }; }, ev(q, t) { if (t === 'species') q.n++; } },
 };
 export class Missions {
-  constructor(game) { this.g = game; try { this.save = JSON.parse(localStorage.getItem(KEY)) ?? null; } catch { this.save = null; } this.save ??= { size: {}, seen: {}, done: 0, rep: 0 }; this.cur = null; this.wait = 0; this.last = []; this.deb = []; this.scan = 0; for (const t of ['orcaHunt', 'orcaEnd', 'intruderGone', 'bite']) game.on(t, d => this.event(t, d)); }
+  constructor(game) { this.g = game; this.cur = null; this.wait = 0; this.last = []; this.deb = []; this.scan = 0; for (const t of ['orcaHunt', 'orcaEnd', 'intruderGone', 'bite']) game.on(t, d => this.event(t, d)); }
   static can(id, m, g) { const T = M[id]; return !!T && (T.forced || !!T.can(m, g)); }
-  store() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* private window: progress lasts for this visit only */ } }
+  get save() { return this.g.save.p; }
+  store() { this.g.save.store(); }
   size(key) { return this.save.size[key] ?? 1; }
   say(t, d) { this.g.emit('say', { t, d }); }
   start(region) { this.region = region; this.cur = null; this.wait = 14; this.last = []; this.deb = []; this.lookT = 0; this.lookK = null; }
   prey() { const g = this.g, me = SPECIES[g.shark.key], o = []; for (const k of g.fauna.groups) { const s = k.sp; if (!k.n || !(s.food > 0) || s.venom || s.L > me.L * .62 || s.L < me.L * .02 || /cleaner|giant|orca/.test(s.b) || s.air && /Gannet|Penguin/i.test(s.key) === false && s.L > 2) continue; if (!o.includes(s.key)) o.push(s.key); } return o; }
   nearest(k) { const P = this.g.W.player; let b = null, m = 1e9; for (const g of this.g.fauna.groups) if (g.sp.key === k && g.n && !(g.sleep > 0)) for (const a of g.isSchool ? [g.c] : g.list) { const d = hypot(a.x - P.x, a.y - P.y, a.z - P.z); if (d < m) { m = d; b = a; } } return b; }
   spot(x, z) { const T = this.g.terrain; let g = T.height(x, z); for (let k = 0; k < 20 && g > -5; k++) { const a = rnd() * 6.28; x += C(a) * 18; z += S(a) * 18; g = T.height(x, z); } return { x, y: Math.max(g + 3, Math.min(-3, this.g.W.player.y)), z }; }
-  begin(id) { const T = M[id], q = T.make(this, this.g); q.id = id; q.T = T; T.start?.(q); this.cur = q; this.last = [id, ...this.last].slice(0, 3); this.g.emit('mission', q); this.g.sound('mission', 0, 0, 0, .5); }
+  begin(id) { const T = M[id], q = T.make(this, this.g); q.id = id; q.T = T; T.start?.(q); this.cur = q; this.last = [id, ...this.last].slice(0, 3); this.g.emit('mission', q); this.g.audio?.chime('mission'); }
   pick() { const l = Object.entries(M).filter(([k, t]) => !this.last.includes(k) && t.can(this, this.g)); let w = l.reduce((s, [, t]) => s + t.w, 0) * rnd(); for (const [k, t] of l) if ((w -= t.w) <= 0) return k; return l[0]?.[0] ?? 'patrol'; }
   event(t, d) { const q = this.cur; if (t === 'orcaHunt' && q?.id !== 'orca') { if (q) this.held = q; this.begin('orca'); return; } if (!q) return; if (t === 'bite') q.T.bite?.(q, d); else q.T.ev?.(q, t, d); }
   skip() { if (this.cur && this.cur.id !== 'orca') { this.cur.T.end?.(this.cur, this, this.g); this.cur = null; this.wait = 1; this.g.emit('missionGone'); } }
-  finish(q) { const s = this.save, g = this.g, key = g.shark.key; q.T.end?.(q, this, g); s.done++; s.rep += round(q.r * 100); const cap = 1.35, z = Math.min(cap, this.size(key) + .012 * q.r); s.size[key] = z; g.shark.L = SPECIES[key].L * z; this.store(); g.surv.health = Math.min(1, g.surv.health + .2); g.emit('missionDone', q); g.sound('done', 0, 0, 0, .6); this.cur = null; this.wait = 9; if (this.held) { this.cur = this.held; this.held = null; g.emit('mission', this.cur); } }
+  finish(q) { const s = this.save, g = this.g, key = g.shark.key; q.T.end?.(q, this, g); s.done++; s.stats.missions[q.id] = (s.stats.missions[q.id] ?? 0) + 1; q.xp = round(q.r * 100); g.gain(q.xp, 'Mission'); const cap = 1.35, z = Math.min(cap, this.size(key) + .012 * q.r); s.size[key] = z; g.shark.L = SPECIES[key].L * z; this.store(); g.surv.health = Math.min(1, g.surv.health + .2); g.emit('missionDone', q); g.audio?.chime('done'); g.checkpoint(q.t); this.cur = null; this.wait = 9; if (this.held) { this.cur = this.held; this.held = null; g.emit('mission', this.cur); } }
   update(dt, g) {
     if (this.cur) { const q = this.cur; q.T.tick?.(q, dt, this, g); if (q.n >= q.need) this.finish(q); } else if (!g.dead && (this.wait -= dt) < 0) this.begin(this.pick());
     // looking at an animal for a moment records it
-    if ((this.scan -= dt) < 0) { this.scan = .15; const l = g.fauna.look(g.cam, Math.min(70, g.W.vis * .8)), k = l?.g.sp.key; this.target = l; if (k && k === this.lookK && l.d < Math.min(60, 9 + l.s * 16)) { this.lookT += .15; if (this.lookT > .9 && !this.save.seen[k]) { this.save.seen[k] = 1; this.store(); g.emit('species', SPECIES[k]); this.event('species'); } } else { this.lookK = k; this.lookT = 0; } }
+    if ((this.scan -= dt) < 0) { this.scan = .15; const l = g.fauna.look(g.cam, Math.min(70, g.W.vis * .8), this.save.seen), k = l?.g.sp.key; this.target = l; if (k && k === this.lookK && l.d < Math.min(60, 9 + l.s * 16)) { this.lookT += .15; const id = SAME[k] ?? k; if (this.lookT > .9 && !this.save.seen[id]) { this.save.seen[id] = Date.now(); g.gain(XP.species, 'New species'); this.store(); g.emit('species', SPECIES[k]); this.event('species'); } } else { this.lookK = k; this.lookT = 0; } }
     this.#debris(dt, g);
   }
   // storm wreckage sinking through the surface layer

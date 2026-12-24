@@ -2,12 +2,21 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, uniform, texture, uv, float, vec2, vec3, vec4, sin, cos, abs, sign, max, min, mix, pow, dot, cross, normalize, smoothstep, step, fract, floor, length, select, clamp, positionGeometry, normalGeometry, normalLocal, positionWorld, cameraPosition, varyingProperty, exp } from 'three/tsl';
 import { U, tex, lit } from '../world/optics.js';
-import { bake, relief, rgb } from './skin.js';
-const skins = new Map(); // baked once per species, kept for the session
+import { baking, reliefing, now, rgb } from './skin.js';
+const skins = new Map(), held = new Map(), idle = []; // baked once per species; close-up skins nobody uses are let go after a few others
+const relieved = (sp, hero) => !!(sp.g.plan && (hero || sp.L > 1)), make = function* (sp, W, sk) { return [yield* baking(sp, W, sk), sk ? yield* reliefing(sp, W) : null]; }, free = id => { for (const t of skins.get(id) ?? []) t?.dispose(); skins.delete(id); };
+const sizeOf = (sp, hero) => hero ? HERO.size : sp.g.plan && sp.L > 1 ? 1024 : sp.L > 2 ? 512 : 256;
+/** Frees a skin that only a menu picture used. */
+export function dropSkin(sp) { const id = sp.key + sizeOf(sp, false); if (!(held.get(id) > 0)) free(id); }
+/** Paints the full close-up skin of a batch that began with a quick one, a few milliseconds per frame. Stops when live() says no. */
+export async function refine(batch, live) {
+  const g = make(batch.sp, HERO.size, true); for (;;) { await new Promise(f => requestAnimationFrame(f)); if (!live()) return; const t = performance.now(); while (performance.now() - t < 10) { const r = g.next(); if (r.done) { if (skins.has(batch.id)) r.value.forEach(x => x.dispose()); else skins.set(batch.id, r.value); batch.mat.userData.swap(skins.get(batch.id)); batch.quick.forEach(x => x.dispose()); batch.quick = null; return; } } }
+}
 const lin = h => { const c = new THREE.Color().setRGB(...rgb(h), THREE.SRGBColorSpace); return vec3(c.r, c.g, c.b); };
 export const HERO = { size: 2048 };
-export function creatureMaterial(sp, hero = false) {
-  const m = new THREE.MeshBasicNodeMaterial(); m.name = 'life:' + sp.key; m.side = THREE.DoubleSide; const an = sp.an, sk = sp.g.plan && (hero || sp.L > 1), W = hero ? HERO.size : sk ? 1024 : sp.L > 2 ? 512 : 256, id = sp.key + W; if (!skins.has(id)) skins.set(id, [bake(sp, W, !!sk), sk ? relief(sp, W) : null]); const [map, rel] = skins.get(id);
+export function creatureMaterial(sp, hero = false, quick = null) {
+  const m = new THREE.MeshBasicNodeMaterial(); m.name = 'life:' + sp.key; m.side = THREE.DoubleSide; const an = sp.an, sk = relieved(sp, hero), W = sizeOf(sp, hero), id = sp.key + W; if (!quick && !skins.has(id)) skins.set(id, now(make(sp, W, sk))); let [map, rel] = quick ?? skins.get(id);
+  const used = [], tm = q => { const t = texture(map, q); used.push([t, 0]); return t; }, tr = q => { const t = texture(rel, q); used.push([t, 1]); return t; }; m.userData.swap = s => { [map, rel] = s; for (const [t, i] of used) t.value = s[i]; };
   const iA = attribute('iA', 'vec4'), iB = attribute('iB', 'vec4'), iC = attribute('iC', 'vec4'), iD = attribute('iD', 'vec4'), fx = attribute('aFx', 'vec4');
   const vN = varyingProperty('vec3', 'vN'), vF = varyingProperty('vec3', 'vF'), vX = varyingProperty('vec4', 'vX'), vD = varyingProperty('vec4', 'vD'), vT = varyingProperty('float', 'vT');
   m.positionNode = Fn(() => {
@@ -29,15 +38,15 @@ export function creatureMaterial(sp, hero = false) {
   })();
   const isTrans = !!sp.trans, sc = sp.L > .8 ? 120 : sp.L > .3 ? 90 : 64, slit = !!sp.g.plan?.eye?.slit, eyeC = lin(sp.eyeC ?? (slit ? 0x74765c : null) ?? (/shark/i.test(sp.b) || sp.play || sp.air || /dolphin|whale|orca|seal/.test(sp.b) ? 0x0a0908 : 0xa88c48)), gl = sp.glow;
   m.colorNode = Fn(() => {
-    const P = positionWorld, V = normalize(cameraPosition.sub(P)), N = normalize(vN).toVar(), T = uv(), c = texture(map, T).toVar(), part = vX.y; const nv0 = dot(N, V); N.assign(select(part.greaterThan(.5).and(part.lessThan(1.5)).or(part.greaterThan(4.5)).and(nv0.lessThan(0)), N.negate(), normalize(N.add(V.mul(max(nv0.negate(), 0).mul(1.02))))));
+    const P = positionWorld, V = normalize(cameraPosition.sub(P)), N = normalize(vN).toVar(), T = uv(), c = tm(T).toVar(), part = vX.y; const nv0 = dot(N, V); N.assign(select(part.greaterThan(.5).and(part.lessThan(1.5)).or(part.greaterThan(4.5)).and(nv0.lessThan(0)), N.negate(), normalize(N.add(V.mul(max(nv0.negate(), 0).mul(1.02))))));
     const is = k => step(abs(part.sub(k)), .5), eye = is(2), fin = is(1), tooth = is(3), lamp = is(4), lining = is(5), cavity = float(1).toVar(), body = float(1).sub(min(part, 1)), d = length(cameraPosition.sub(P)).toVar();
     c.rgb.mulAssign(vT.mul(.18).add(.70));
     if (!hero && !sp.air && sp.L < 2.4 && /school|reef|hunter|grouper|tornado|host|solo|weed|bottom/i.test(sp.b) && !/shark/i.test(sp.b)) { // scale / denticle relief, fading with distance
-      const q = T.mul(vec2(sc, sc * .62)), row = floor(q.y), o = vec2(fract(q.x.add(row.mul(.5))), fract(q.y)).sub(.5), k = body.mul(smoothstep(sp.L * 5 + .6, sp.L * 1.2, d)).mul(.26); N.assign(normalize(N.add(vF.mul(o.x.negate().mul(k))).add(cross(vF, N).mul(o.y.mul(k))))); }
+      const q = T.mul(vec2(sc, sc * .62)), row = floor(q.y), oy = fract(q.y).sub(.5).toVar(), o = vec2(fract(q.x.add(row.mul(.5)).sub(oy.mul(oy).mul(1.6))).sub(.5), oy.mul(smoothstep(.5, .22, abs(oy)))), k = body.mul(smoothstep(sp.L * 5 + .6, sp.L * 1.2, d)).mul(.26); N.assign(normalize(N.add(vF.mul(o.x.negate().mul(k))).add(cross(vF, N).mul(o.y.mul(k))))); }
     if (rel) { // shark skin: anatomy from the relief map, then folds, pores and denticle grain that sharpen as the eye comes closer
-      const R = texture(rel, T).toVar(), tipK = mix(float(1), smoothstep(.004, .05, T.x), body), side = select(vX.z.lessThan(0), float(-1), float(1)), q = T.add(vec2(0, side.mul(.37).mul(body))), tu = vF.negate(), tv = normalize(cross(tu, N)).mul(side), skin = min(body.add(fin), 1), L = float(1 / sp.L), nearK = smoothstep(sp.L * 1.6 + .8, sp.L * .25, d).mul(tipK), a = texture(tex.noise, q.mul(vec2(7, 3.1))), b = texture(tex.noise, q.mul(vec2(31, 13))), e = texture(tex.noise, q.mul(vec2(150, 66))), fold = texture(tex.noise, q.mul(vec2(34, 2.1)));
+      const R = tr(T).toVar(), tipK = mix(float(1), smoothstep(.004, .05, T.x), body), side = select(vX.z.lessThan(0), float(-1), float(1)), q = T.add(vec2(0, side.mul(.37).mul(body))), tu = vF.negate(), tv = normalize(cross(tu, N)).mul(side), skin = min(body.add(fin), 1), L = float(1 / sp.L), nearK = smoothstep(sp.L * 1.6 + .8, sp.L * .25, d).mul(tipK), a = texture(tex.noise, q.mul(vec2(7, 3.1))), b = texture(tex.noise, q.mul(vec2(31, 13))), e = texture(tex.noise, q.mul(vec2(150, 66))), fold = texture(tex.noise, q.mul(vec2(34, 2.1)));
       const su = R.r.sub(.502).mul(2).add(fold.g.sub(.5).mul(.13).add(b.r.sub(.5).mul(.10)).mul(tipK)).add(e.r.sub(.5).mul(.30).mul(nearK)), sv = R.g.sub(.502).mul(2).add(b.g.sub(.5).mul(.10).mul(tipK)).add(e.g.sub(.5).mul(.30).mul(nearK)); void L; N.assign(normalize(N.sub(tu.mul(su).add(tv.mul(sv)).mul(skin))));
-      const under = fin.mul(step(.5, T.x)).mul(smoothstep(.12, -.12, vX.z)), sp1 = T.y.sub(.78).div(.2); c.rgb.assign(mix(c.rgb, texture(map, vec2(.44, .715)).rgb.mul(.93), under.mul(smoothstep(.96, .70, sp1)))); /* pale undersides with dusky tips */ c.rgb.assign(mix(c.rgb, texture(map, vec2(.31, .81)).rgb, body.mul(smoothstep(.925, .985, T.x)).mul(.9))); /* the stock takes on the tail's colour */
+      const under = fin.mul(step(.5, T.x)).mul(smoothstep(.12, -.12, vX.z)), sp1 = T.y.sub(.78).div(.2); c.rgb.assign(mix(c.rgb, tm(vec2(.44, .715)).rgb.mul(.93), under.mul(smoothstep(.96, .70, sp1)))); /* pale undersides with dusky tips */ c.rgb.assign(mix(c.rgb, tm(vec2(.31, .81)).rgb, body.mul(smoothstep(.925, .985, T.x)).mul(.9))); /* the stock takes on the tail's colour */
       cavity.assign(mix(float(1), R.b, body)); c.rgb.mulAssign(mix(float(1), a.r.mul(.34).add(b.g.mul(.20)).add(e.b.mul(.10).mul(nearK)).add(.70), skin)); c.rgb.assign(mix(c.rgb, c.rgb.mul(1.35).add(vec3(.07, .065, .06)), R.a.mul(body).mul(.62))); c.rgb.mulAssign(cavity.mul(.72).add(.28)); }
     else if (hero || sp.L > 2) { const g = texture(tex.noise, T.mul(vec2(9, 5))), g2 = texture(tex.noise, T.mul(vec2(43, 21))); N.assign(normalize(N.add(vF.mul(g2.g.sub(.5).mul(.045))).add(cross(vF, N).mul(g2.r.sub(.5).mul(.045))))); c.rgb.mulAssign(g.r.mul(.22).add(g2.g.mul(.16)).add(.80)); const scar = smoothstep(.012, 0, abs(texture(tex.noise, T.mul(vec2(2.3, 5)).add(.21)).r.sub(.5))).mul(smoothstep(.62, .7, g.g)); c.rgb.assign(mix(c.rgb, c.rgb.mul(1.5).add(.05), scar.mul(.4).mul(body))); }
     const sv = c.a.mul(body), alb = c.rgb.mul(mix(float(1), float(.62), sv)).toVar(), pup = sp.pupil ?? (slit ? .20 : .5), pr = smoothstep(pup, pup + .05, vX.z);
@@ -55,8 +64,9 @@ export function creatureMaterial(sp, hero = false) {
 }
 const _s = new THREE.Sphere(new THREE.Vector3(), 1e6);
 export class CreatureBatch {
-  constructor(scene, sp, cap, { hero = false, split = 1 } = {}) {
-    this.sp = sp; this.cap = cap; if (sp.g.hinge) sp.jaw = sp.g.hinge(); else if (sp.play || hero) this.#jaw(sp); this.mat = creatureMaterial(sp, hero); this.lods = (hero ? [2] : sp.L > 1.5 ? [1.15, .6] : [1, .42]).map(l => { const s = sp.g(l), g = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); const at = ['iA', 'iB', 'iC', 'iD'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0; g.boundingSphere = _s; const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.castShadow = !sp.trans; m.renderOrder = sp.trans ? 5 : 0; m.visible = false; scene.add(m); return { m, g, at, n: 0 }; });
+  constructor(scene, sp, cap, { hero = false, split = 1, quick = false, fine = false } = {}) {
+    this.id = sp.key + sizeOf(sp, hero); this.hero = hero; held.set(this.id, (held.get(this.id) ?? 0) + 1); if (idle.includes(this.id)) idle.splice(idle.indexOf(this.id), 1); this.quick = quick && hero && !skins.has(this.id) ? now(make(sp, 512, relieved(sp, hero))) : null;
+    this.sp = sp; this.cap = cap; if (sp.g.hinge) sp.jaw = sp.g.hinge(); else if (sp.play || hero) this.#jaw(sp); this.mat = creatureMaterial(sp, hero, this.quick); this.lods = (hero ? [2] : fine ? [1.49] : sp.L > 1.5 ? [1.15, .6] : [1, .42]).map(l => { const s = sp.g(l), g = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); const at = ['iA', 'iB', 'iC', 'iD'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); g.instanceCount = 0; g.boundingSphere = _s; const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.castShadow = !sp.trans; m.renderOrder = sp.trans ? 5 : 0; m.visible = false; scene.add(m); return { m, g, at, n: 0 }; });
     this.near = hero ? 1e9 : Math.max(9, sp.L * 9) * split; this.scene = scene;
   }
   #jaw(sp) { sp.jaw ??= { z: .5 - .17 * .8, y: -.03 }; }
@@ -64,5 +74,5 @@ export class CreatureBatch {
   // position, scale, forward, roll, phase, amplitude, bend, tint, glow, jaw, sense-suppress
   add(x, y, z, s, fx, fy, fz, roll, ph, amp, bend, tint, glow, jaw, hide, dist) { const l = this.lods[dist > this.near ? this.lods.length - 1 : 0]; if (l.n >= this.cap) return; const i = l.n++ * 4, [A, B, C, D] = l.at; let a = A.array; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; a = B.array; a[i] = fx; a[i + 1] = fy; a[i + 2] = fz; a[i + 3] = roll; a = C.array; a[i] = ph; a[i + 1] = amp; a[i + 2] = bend; a[i + 3] = tint; a = D.array; a[i] = glow; a[i + 1] = jaw; a[i + 2] = 0; a[i + 3] = hide; }
   end() { for (const l of this.lods) { l.g.instanceCount = l.n; l.m.visible = l.n > 0; if (l.n) for (const a of l.at) { a.clearUpdateRanges(); a.addUpdateRange(0, l.n * 4); a.needsUpdate = true; } } }
-  dispose() { for (const l of this.lods) { this.scene.remove(l.m); l.g.dispose(); } this.mat.dispose(); }
+  dispose() { held.set(this.id, held.get(this.id) - 1); for (const l of this.lods) { this.scene.remove(l.m); l.g.dispose(); } this.mat.dispose(); this.quick?.forEach(t => t?.dispose()); if (this.hero && !(held.get(this.id) > 0) && skins.has(this.id)) { idle.push(this.id); if (idle.length > 3) free(idle.shift()); } }
 }

@@ -32,6 +32,16 @@ First-person shark life-sim on a real-data planet ocean. Three.js r188 WebGPU + 
 - [x] Checked again after it: all 28 regions, 16 sharks, WebGL 2, production build, low quality
 - [x] GitHub Pages publishing (`.github/workflows/pages.yml`), README
 - [x] Any-sea dives: species limited by basin, distance and depth (`localFauna` in `src/data/earth.js`)
+- [x] Water and tail sounds rebuilt: no more rubbing or cracking (above 400 Hz 11 to 19 dB quieter, no sharp hits in a surface sprint)
+- [x] One design for menu, bars, HUD, loading and death screens (`src/ui/menu.js`, `art.js`, `portrait.js`, `style.css`): gill-slit bars, slanted buttons, silhouettes drawn from the game's own models
+- [x] Profiles, levels, milestones, checkpoints, save files (`src/game/save.js`, localStorage `pelagia.v2`; the old `pelagia.save.v1` is adopted once and kept)
+- [x] Species catalogue (`Species` tab, facts in `src/data/facts.js`): 235 animals, search, filters by group, sea and met or not, arrow keys, also while paused. `SAME` in `species.js` maps the second giant trevally onto the first. Remoras and pilotfish can now be logged
+- [x] Fish models: full tails, fan-shaped side fins, arc-shaped scales
+- [x] Close-up shark skins: a quick 512 px skin first, the full one painted in slices (`refine` in `creatures.js`), freed after three others (GPU memory 474 MB down to about 180 MB)
+- [x] Checked on the production build: 28 of 28 regions without errors, frame time level with the published version, catalogue at 390x760, 1180x600, 1280x800, 1440x860, 2560x1440 and on WebGL 2
+
+## Ideas for later
+- The first dive after loading the page takes long (10 to 25 s on the test laptop) because skins and shaders are made on the main thread; it was so before too
 
 ## Not tested yet
 - Real phones, tablets and gamepads (touch was only simulated in a desktop browser)
