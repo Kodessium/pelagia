@@ -86,6 +86,14 @@ export class Audio {
       case 'ratchet': { const o = this.#out(x, y, z, .35 * v, 16, true); for (let i = 0; i < 5; i++) this.#burst(o, t + i * .085, 'bandpass', 2400 + i * 160, 1500, 3, .001, .022, .8); break; }
       case 'harpoon': { const o = this.#out(x, y, z, .8 * v, 20, true); this.#thump(t, .9, 96, o); this.#burst(o, t, 'lowpass', 2600, 260, .5, .001, .16, 1); this.#burst(o, t + .03, 'bandpass', 1300, 2600, 1.4, .03, .34, .3, this.pink); break; }
       case 'rush': { const o = this.#out(x, y, z, .6 * v, 14); this.#thump(t, .5, 46, o); this.#burst(o, t, 'lowpass', 260, 900, .3, .22, .8, .7, this.pink); for (let i = 0; i < 6; i++) this.#blip(o, t + rr(.05, .6), rr(240, 700), rr(.05, .16)); break; }
+      // a diver's kit: air drawn through the regulator, a valve, the computer, a switch, the camera, a line cut, a tag
+      case 'inhale': { const o = this.#g(.5 * v, this.world); this.#burst(o, t, 'bandpass', 1500, 2300, 2.2, .16, .95, .34); this.#burst(o, t, 'bandpass', 620, 820, 3.5, .12, .9, .30, this.pink); this.#burst(o, t, 'highpass', 4200, 5200, .8, .2, .8, .05); break; }
+      case 'hiss': { const o = this.#g(.4 * v, this.world); this.#burst(o, t, 'highpass', 3200, 5200, .7, .02, 1.4, .30); this.#burst(o, t, 'bandpass', 1900, 1500, 1.2, .02, 1.1, .22); break; }
+      case 'beep': { const o = this.#g(.10 * v, this.world); for (let i = 0; i < 3; i++) this.#tone(o, t + i * .16, [2750, 2750], .08, .8, 'square'); break; }
+      case 'click2': { const o = this.#g(.5 * v, this.world); this.#burst(o, t, 'bandpass', 2300, 1500, 2.4, .0008, .018, .7); this.#burst(o, t + .045, 'bandpass', 1500, 1100, 2.4, .0008, .02, .4); break; }
+      case 'shutter': { const o = this.#g(.55 * v, this.world); this.#burst(o, t, 'bandpass', 3000, 1800, 1.8, .0008, .022, .8); this.#burst(o, t + .07, 'bandpass', 1900, 1200, 1.8, .0008, .03, .7); this.#tone(o, t + .1, [3400, 9000], .9, .02, 'sine'); break; }
+      case 'cut': { const o = this.#out(x, y, z, .7 * v, 5); for (let i = 0; i < 4; i++) this.#burst(o, t + i * .05, 'bandpass', rr(1300, 2600), 700, 2, .002, .04, .6); break; }
+      case 'tag': { const o = this.#out(x, y, z, .8 * v, 6); this.#thump(t, .5, 130, o); this.#burst(o, t, 'highpass', 2400, 1500, .8, .001, .05, .7); break; }
       case 'mark': this.#burst(this.world, t, 'lowpass', 300, 900, .6, .12, .6, .18, this.pink); break;
     }
   }

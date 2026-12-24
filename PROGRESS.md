@@ -64,7 +64,7 @@ Each stage is published on its own, only after the owner says so.
   - [x] 28 of 28 regions as shark, orca and sperm whale without script errors; low quality, WebGL 2, production build
   - [x] Found while testing and fixed: black 35 to 70 m cliffs on shores and 10 to 40 m spikes where the detailed map ends (steepest jump now 2.3 m per 0.5 m); the open sea bed now rises to the coast; the camera steps aside from small boats; murky water is thinned enough that a whale stays visible; an intruder in the shark's territory now gives way when faced, as its text always said (before, only a fight ended it); old messages no longer stay after dying
 - [x] 2. Leaderboard and daily challenge (published 24 December 2026)
-  - [x] Server in `server/` (Worker + D1, see `server/README.md`): `npm run board:test` plays honest and dishonest players against it, 114 checks
+  - [x] Server in `server/` (Worker + D1, see `server/README.md`): `npm run board:test` plays honest and dishonest players against it, 117 checks (with the diver)
   - [x] Client `src/net/board.js`: joining is a choice, scores go out after a dive and every 5 minutes, a score that cannot be sent waits (also through a reload). `npm run dev` talks to the local server at 8787 (`npm run board`), the published build to the Worker
   - [x] Page `src/ui/board.js`: eight boards, this week or since joining, by character, by country, own row always shown, name taken, server off, leaving with a second click
   - [x] Daily challenge: rules in `src/data/daily.js` (shared with the server), the run in `src/game/trial.js`. Seven types scored under test for the characters that have them; ending early, dying, running out of time, carrying on afterwards
@@ -74,7 +74,15 @@ Each stage is published on its own, only after the owner says so.
   - [x] Phone, 1280 wide, WebGL 2 at low quality, old saves
   - [x] Server online at https://pelagia-board.kodessium.workers.dev; the production build joined, played, ranked, synced and left there, and the online tables are empty again
   - [x] Frame time level with the published version (`?timer`, 1600x900: 26 and 28 ms in gbr, 21 and 21 ms in monterey; the laptop was saving power, so both are slower than usual)
-- [ ] 3. Diver: own view, air, ascent rules, own missions
+- [x] 3. Diver (published 25 December 2026, server first and then the game)
+  - [x] Seen through a mask, with gloves, torch, wrist computer, camera and cutter (`src/player/diver.js`, `src/player/hands.js`); from outside a full diver body
+  - [x] Rules (`src/game/scuba.js`, `src/data/diving.js`): tank that empties faster with depth, 34 s of held breath, nitrogen after Buhlmann ZH-L16C at six times real speed, ascent speed, stops, safety stop, the bends, depth limit per certificate. The dive boat follows, changes tanks at the surface and hangs a spare one at 5 m
+  - [x] Camera with one to five stars, and an album kept per character in `pelagia.album.<cid>` (`src/game/photo.js`), shown on the Diver, Profile and Species pages
+  - [x] Missions (`src/game/divework.js`, `src/world/props.js`): photo series, one good picture, free a netted animal, tag sharks, white sharks from the cage, survey a wreck, courses for the next certificate. Each finished by its real rules, with the swimming in between skipped
+  - [x] 17 badges in 63 steps, daily challenges (photo contest, ring race, census): all 18 places of the rotation opened, no course through rock
+  - [x] 28 of 28 regions and three free sea dives without script errors; WebGL 2, low quality, phone upright and on its side, production build from the character page to a saved dive; same frame time as the shark in the same place
+  - [x] Old saves, and shark, orca and sperm whale checked again with their missions
+  - [x] Found while testing and fixed: running out of air counted a death every frame and lost the mask view; a second dive boat after each death; people of a newly arrived boat stood in the air until its hull was drawn (all characters); only 2 to 4 species over the Mariana Trench and the East Pacific Rise; the flash bleached close pictures; race bubbles covered the mask; phone buttons over the mission text, and outside the screen with the phone on its side (all characters)
 - [ ] 4. Growth from pup to adult with upgrades, scars, sea legends
 - [ ] 5. Octopus: camouflage, ink, crevices
 - [ ] 6. Clips and photos of a good leap, to share
@@ -86,6 +94,7 @@ What was agreed:
 - Leaderboard: level, active time, victims, badges, missions, species, daily challenge; weekly and per country; flag from the visitor's country, drawn as SVG; the server refuses impossible scores; only name, country and scores are public, and only for players who opt in; everyone starts from zero on it.
 
 ## Not tested yet
+- The balance of the diver (air, how fast certificates come, how strict the stars are) was set by test runs, not by long play
 - The balance of the two whales (breath, duel, pod, how fast levels come) was set by test runs with travel skipped, not by long play
 - The strength of predators and shark hunters was set by test runs, not by long play; it may need tuning
 - Real phones, tablets and gamepads (touch was only simulated in a desktop browser)

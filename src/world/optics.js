@@ -26,7 +26,9 @@ export const U = {
 };
 const PLN = 6; // lamps, vents and boat lights
 const plPos = Array.from({ length: PLN }, () => new THREE.Vector4(0, -1e5, 0, 0)), plCol = Array.from({ length: PLN }, () => new THREE.Vector4());
-export const plights = { pos: uniformArray(plPos, 'vec4'), col: uniformArray(plCol, 'vec4'), P: plPos, C: plCol, N: PLN };
+export const plights = { dir: uniform(new THREE.Vector3(0, 0, -1)) /* where a torch points: lamps with col.w above 0 shine only into a cone of that cosine */, pos: uniformArray(plPos, 'vec4'), col: uniformArray(plCol, 'vec4'), P: plPos, C: plCol, N: PLN };
+/** A lamp's share of light in one direction. w: 0 all round, else the cosine of the cone's edge; l: unit vector from the lit point to the lamp. */
+export const coneOf = (w, l) => { const a = dot(l.negate(), plights.dir); return select(w.greaterThan(0), smoothstep(w, w.add(.11), a).mul(smoothstep(w.add(.04), 1, a).pow(1.6).mul(.82).add(.18)), float(1)); };
 const hullA = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)), hullB = Array.from({ length: 4 }, () => new THREE.Vector4(1, 1, 0, 0));
 const hullC = Array.from({ length: 4 }, () => new THREE.Vector4(1, 1, 1, 1)), hullD = Array.from({ length: 4 }, () => new THREE.Vector4(0, .5, .5, 1));
 export const hulls = { a: uniformArray(hullA, 'vec4'), b: uniformArray(hullB, 'vec4'), c: uniformArray(hullC, 'vec4'), d: uniformArray(hullD, 'vec4'), A: hullA, B: hullB, C: hullC, D: hullD }; // a: x,z,cos,sin  b: halfBeam,halfLen,draft,on  c: hull colour,deck height  d: house centre,halfLen,half width,height
@@ -118,7 +120,7 @@ export const lit = o => {
     // Local lamps with their own water path.
     Loop(PLN, ({ i }) => {
       const p = plights.pos.element(i), c = plights.col.element(i);
-      If(p.w.greaterThan(0), () => { const d = p.xyz.sub(P), r = length(d), l = d.div(max(r, .01)), fo = smoothstep(p.w, 0, r); col.addAssign(alb.mul(c.rgb).mul(clamp(dot(N, l).add(.25).div(1.25), 0, 1)).mul(fo).mul(exp(U.c.mul(r).mul(under).negate())).div(r.mul(r).mul(.06).add(1))); });
+      If(p.w.greaterThan(0), () => { const d = p.xyz.sub(P), r = length(d), l = d.div(max(r, .01)), fo = smoothstep(p.w, 0, r).mul(coneOf(c.w, l)); col.addAssign(alb.mul(c.rgb).mul(clamp(dot(N, l).add(.25).div(1.25), 0, 1)).mul(fo).mul(exp(U.c.mul(r).mul(under).negate())).div(r.mul(r).mul(.06).add(1))); });
     });
     // Low-light shark vision: a faint colourless self-gain near the eye when ambient light has run out.
     const dc = length(cameraPosition.sub(P)); col.addAssign(dot(alb, vec3(.3, .5, .2)).mul(.75).add(.055).mul(mix(vec3(.5, .78, 1), alb.div(max(dot(alb, vec3(.3, .5, .2)), .02)), .3)).mul(U.scoto).mul(exp(dc.mul(-.052))).mul(nv.mul(.85).add(.15)).mul(ao));

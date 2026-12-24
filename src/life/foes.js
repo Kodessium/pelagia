@@ -13,14 +13,17 @@ export const TEMPER = {
   saltCroc: T(3.4, 5.6, .24, 2, { way: 'croc', near: 24 }), leopardSeal: T(2.2, 3.5, .13, 3, { way: 'croc', near: 60, only: 3.2 }), goliathGrouper: T(2.4, 2.4, .2, 2, { way: 'gulp', only: 2 }), giantGrouper: T(2.4, 2.5, .2, 2, { way: 'gulp', only: 2 }), swordfish: T(1.3, 3.8, .24, 1, { way: 'stab' }), giantSquid: T(1.6, 11, .09, 3, { way: 'squid' }),
   bottlenose: T(1.2, 3.5, .05, 6, { way: 'mob' }), indoBottlenose: T(1.2, 2.7, .045, 6, { way: 'mob' }), falseKiller: T(1.6, 5.8, .09, 5, { way: 'mob' }), shortfinPilot: T(.8, 6, .07, 4, { way: 'mob' }), longfinPilot: T(.8, 6, .07, 4, { way: 'mob' }), spermWhale: T(.5, 15, .2, 2, { way: 'ram' }),
 };
-/* Few animals trouble a whale: other whales that defend their own, in a group. */
-const BOLD = { orca: /^(longfinPilot|shortfinPilot|falseKiller|spermWhale)$/, sperm: /^(shortfinPilot|falseKiller)$/ };
+/* Few animals trouble a whale: other whales that defend their own, in a group. Most sharks have no interest in a diver either. */
+const BOLD = { orca: /^(longfinPilot|shortfinPilot|falseKiller|spermWhale)$/, sperm: /^(shortfinPilot|falseKiller)$/, diver: /^(whiteShark|tigerShark|bullShark|oceanicWhitetip|greatHammerhead|shortfinMako|galapagosShark|silkyShark|sevengill|leopardSeal|saltCroc|giantSquid)$/ };
 /** Whether this animal would take on a player of length L, alone or as a group. */
 export function fits(key, L, kind) { const t = TEMPER[key]; if (BOLD[kind] && !BOLD[kind].test(key)) return null; if (!t || L > (t.only ?? 99)) return null; if (t.way === 'mob' || t.way === 'ram') return t.way; if (t.way !== 'bite') return 'solo'; return t.max >= L * .82 ? 'solo' : t.pack && t.max >= L * .5 ? 'pack' : null; }
 const SAY = { bite: 'It is circling you. Face it, bite back, or burst away.', pack: 'They are closing in together. Beat one and the rest lose their nerve.', croc: 'It hunts near the surface. Fight it or go deep.', gulp: 'It swallows small sharks whole. Get clear of its reef.', stab: 'Its bill is aimed at you. Turn hard when it charges.', squid: 'It is reaching for you. Get out of the dark.', mob: 'The pod is ramming you. Dive or leave the area.', ram: 'It is protecting its family. Keep away.' };
+const DIVER = { bite: 'Turn to face it and keep looking at it. The flash of your camera can put it off.', pack: 'Keep your back to the reef and face the nearest one. Your flash can put them off.', croc: 'Get to the bottom and lie still, or back to the boat.' };
 export class Foes {
   constructor(eco) { this.eco = eco; this.reset(); }
   reset() { this.raid = null; this.wait = rr(45, 80); }
+  /** Divers are left alone for much longer. */
+  get rest() { return this.eco.W.player?.kind === 'diver' ? 3.2 : 1; }
   get on() { return !!this.raid; }
   /** The attacker closest to the player, for the interface. */
   lead() { const l = this.raid?.told ? this.raid.list.filter(m => m.a.foe && m.a.foe.st !== 'leave') : []; return l.length ? l.reduce((a, b) => a.a.dp < b.a.dp ? a : b) : null; }
@@ -44,13 +47,13 @@ export class Foes {
   drop() { for (const { a } of this.raid?.list ?? []) if (a.foe) { a.foe.st = 'leave'; a.foe.t = 8; a.foe.mute = 1; } this.raid = null; this.wait = rr(60, 110); }
   #gone(a, why) { const f = a.foe, R = this.raid; if (!f || f.st === 'leave') return; f.st = 'leave'; f.t = rr(9, 13); f.why = why; if (!R) return; R.out[why] = (R.out[why] ?? 0) + 1; if (R.how === 'pack' && (why === 'beaten' || why === 'killed')) for (const m of R.list) if (m.a !== a && m.a.foe && rnd() < .6) this.#gone(m.a, 'scared'); if (R.how === 'mob' && (R.hits >= R.t.hits || why === 'beaten' || why === 'killed')) for (const m of R.list) if (m.a.foe) this.#gone(m.a, why === 'fed' ? 'fed' : 'scared'); }
   update(dt, W) {
-    const R = this.raid, P = W.player; if (!R) { if (W.danger && !W.busy && (this.wait -= dt) < 0) this.wait = this.begin(W) ? 0 : 9; return; } if (!W.danger) { this.drop(); return; } R.age += dt;
+    const R = this.raid, P = W.player; if (!R) { if (W.danger && !W.busy && (this.wait -= dt / this.rest) < 0) this.wait = this.begin(W) ? 0 : 9; return; } if (!W.danger) { this.drop(); return; } R.age += dt;
     for (const m of R.list) if (m.a.foe && m.a.foe.st !== 'leave' && !m.g.list.includes(m.a)) { m.a.foe.st = 'leave'; R.out.killed = (R.out.killed ?? 0) + 1; if (R.how !== 'solo') for (const q of R.list) if (q !== m && q.a.foe && rnd() < .7) this.#gone(q.a, 'scared'); }
-    if (!R.told && R.list.some(m => m.a.foe && m.a.dp < min(26 + m.a.L * 2, W.vis * .95))) { R.told = true; W.emit('foe', { sp: R.sp, how: R.how, n: R.n, text: SAY[R.how === 'pack' ? 'pack' : R.t.way] }); }
+    if (!R.told && R.list.some(m => m.a.foe && m.a.dp < min(26 + m.a.L * 2, W.vis * .95))) { R.told = true; W.emit('foe', { sp: R.sp, how: R.how, n: R.n, text: (P.kind === 'diver' && DIVER[R.how === 'pack' ? 'pack' : R.t.way]) || SAY[R.how === 'pack' ? 'pack' : R.t.way] }); }
     if (R.list.every(m => !m.a.foe || m.a.foe.st === 'leave')) { const o = R.out, why = o.killed ? 'killed' : o.beaten ? 'beaten' : o.bluffed ? 'bluffed' : o.lost ? 'lost' : o.fed ? 'fed' : 'time', big = max(...R.list.map(m => m.a.L)); this.raid = null; this.wait = rr(55, 110) * (why === 'killed' || why === 'beaten' ? 1.4 : 1); if (R.told) W.emit('foeEnd', { sp: R.sp, why, how: R.how, L: big, n: R.n }); }
   }
   think(a, g, dt, W) {
-    const f = a.foe, P = W.player, R = this.raid, t = TEMPER[g.sp.key], way = t.way, sz = a.L / P.L, d = a.dp || .1, bu = clamp(g.bu, P.max * .7, P.max * (way === 'stab' ? 1.25 : .95)), E = this.eco; a.leap = false; a.rollT = 0; a.run = 0; a.afloat = false; f.t -= dt; if (way === 'croc' || way === 'mob' || way === 'ram') a.air = max(a.air, 6);
+    const f = a.foe, P = W.player, R = this.raid, t = TEMPER[g.sp.key], way = t.way, sz = a.L / P.L, d = a.dp || .1, pm = P.kind === 'diver' ? 6.5 : P.max, bu = clamp(g.bu, pm * .7, pm * (way === 'stab' ? 1.25 : .95)), E = this.eco; a.leap = false; a.rollT = 0; a.run = 0; a.afloat = false; f.t -= dt; if (way === 'croc' || way === 'mob' || way === 'ram') a.air = max(a.air, 6);
     if (f.st === 'leave') { a.from = P; a.jaw = damp(a.jaw, 0, 2, dt); g.flee(a, dt, .8, a.y > -a.L ? -.4 : 0); if (f.t < 0) { a.foe = null; a.st = 'go'; a.t = rr(30, 60); if (g.temp && d > min(W.vis, 60)) g.dead = true; else if (g.temp) a.foe = { ...f, t: 3 }; } return; }
     /* reasons to stop */
     if (a.hp < f.hp - .001) { f.hp = a.hp; f.st = 'break'; f.t = rr(1.6, 2.6); } if (a.hp < (sz > 1.25 ? .4 : .52)) return this.#gone(a, 'beaten'); if (f.hits >= (R?.how === 'pack' ? 2 : t.hits)) return this.#gone(a, 'fed'); if (f.bluffs > 2) return this.#gone(a, 'bluffed'); const age = f.age = (f.age ?? 0) + dt; if (age > 95) return this.#gone(a, 'time');
@@ -63,7 +66,7 @@ export class Foes {
       if (rnd() < dt * 12) W.fx.burst(K.bubble, a.x, a.y, a.z, 1, { spread: a.L * .08, jit: .1, size: .012, life: 1.5 });
       const k = way === 'squid' ? -.42 : .45, hx = a.x + a.fx * a.L * k, hy = a.y + a.fy * a.L * k, hz = a.z + a.fz * a.L * k, q = clamp((hx - P.x) * P.fx + (hy - P.y) * P.fy + (hz - P.z) * P.fz, -P.L * .42, P.L * .42), gap = hypot(hx - P.x - P.fx * q, hy - P.y - P.fy * q, hz - P.z - P.fz * q);
       if (gap < P.L * .1 + a.L * .05 + .3) { f.hits++; if (R) R.hits = (R.hits ?? 0) + 1; W.emit('hurt', { d: clamp(t.d * clamp(way === 'bite' ? sz : 1, .55, 1.35), .03, .3), by: g.sp.key, x: hx, y: hy, z: hz, push: [a.fx, a.fy, a.fz], way }); if (way !== 'mob' && way !== 'ram') W.fx.burst(K.blood, hx, hy, hz, 18, { spread: .3, jit: .5, size: .26, life: 7 }); W.fx.burst(K.bubble, hx, hy, hz, 26, { spread: .4, jit: .8, size: .02, life: 2 }); f.st = 'break'; f.t = rr(3, 5.5); if (R?.how === 'mob' && R.hits >= t.hits) this.#gone(a, 'fed'); return; }
-      if (way === 'bite' && !f.under && face > .84 && d < 7 + a.L && sz < 1.3 && rnd() < dt * 3.2 * (1.45 - sz)) { f.bluffs++; f.st = 'break'; f.t = rr(2.5, 4); W.emit('foeBluff', { sp: g.sp, n: f.bluffs }); return; } if (f.t < 0) { f.st = 'break'; f.t = rr(2, 3.4); } }
+      if (way === 'bite' && !f.under && face > .84 && d < 7 + a.L && (P.kind === 'diver' ? rnd() < dt * 3.4 : sz < 1.3 && rnd() < dt * 3.2 * (1.45 - sz))) { f.bluffs++; f.st = 'break'; f.t = rr(2.5, 4); W.emit('foeBluff', { sp: g.sp, n: f.bluffs }); return; } if (f.t < 0) { f.st = 'break'; f.t = rr(2, 3.4); } }
     else { a.jaw = damp(a.jaw, 0, 3, dt); const y = clamp(a.y + a.fy * 4, max(W.ground(a.x, a.z) + a.L * .3 + .5, P.y - 9), min(-a.L * .25, P.y + 6)); g.steer(a, a.fx + (a.x - P.x) / d * .5, (y - a.y) * .12, a.fz + (a.z - P.z) / d * .5, bu * .72, g.turn * 1.5, dt); if (f.t < 0) { f.under = false; if (way === 'stab') return this.#gone(a, f.hits ? 'fed' : 'lost'); f.st = 'circle'; f.t = rr(2.5, 6) + (R?.how === 'pack' ? f.i : 0); } }
   }
 }

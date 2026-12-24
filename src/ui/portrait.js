@@ -5,6 +5,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { U, WATER, tex, hulls, plights } from '../world/optics.js';
 import { CreatureBatch, dropSkin, refine } from '../life/creatures.js';
 import { SPECIES } from '../data/species.js';
+import { People } from '../world/people.js';
 import { clamp, damp } from '../core/noise.js';
 const { sin: S, cos: C, PI } = Math, D = PI / 180, v3 = (x, y, z) => new THREE.Vector3(x, y, z), Y0 = -4;
 const T = uniform(0), LIT = uniform(1), ASP = uniform(1.6);
@@ -18,16 +19,18 @@ export class Portrait {
   }
   /** Shows a species; null leaves only the water. hero uses the player's own close-up model. */
   set(key, { hero = false, size = 1 } = {}) {
-    if (this.key === key && this.hero === hero) return; this.batch?.dispose(); if (this.sp && !this.hero) dropSkin(this.sp, true); this.batch = null; this.key = key; this.hero = hero; this.fade = 0; if (!key) return;
+    if (this.key === key && this.hero === hero) return; this.batch?.dispose(); if (this.sp && !this.hero) dropSkin(this.sp, true); this.batch = null; this.key = key; this.hero = hero; this.fade = 0; this.sp = null; if (this.man) { this.man = null; this.folk.begin(); this.folk.end(); } if (!key) return;
+    if (SPECIES[key].play?.tank) { this.folk ??= new People(this.scene, 2, 99); this.man = { who: null }; this.L = size; this.dim = { w: .75, h: .72, l: 2.35, cy: 0, cz: -.2 }; this.up = false; this.el = 9; this.yaw = -.62; this.zoom = 1; return; }
     const sp = this.sp = { ...SPECIES[key] }; this.batch = new CreatureBatch(this.scene, sp, 1, { hero, quick: true, fine: true }); const mine = this.batch; if (mine.quick) setTimeout(() => refine(mine, () => this.batch === mine), 260); this.batch.near = 1e9; this.L = sp.L * size; const p = this.batch.lods[0].g.attributes.position.array, b = [9, -9, 9, -9, 9, -9]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { b[k * 2] = Math.min(b[k * 2], p[i + k]); b[k * 2 + 1] = Math.max(b[k * 2 + 1], p[i + k]); }
     const [w, h, l] = [b[1] - b[0], b[3] - b[2], b[5] - b[4]]; this.dim = { w, h, l, cy: (b[2] + b[3]) / 2, cz: (b[4] + b[5]) / 2 }; this.up = sp.an.m === 'jelly'; this.el = this.up ? 4 : sp.an.m === 'crab' ? 26 : sp.b === 'flat' || /Ray$/.test(key) || (w > h * 2.1 && w > l * .55) ? 32 : 7; this.yaw = this.up ? 0 : -.62; this.zoom = 1;
   }
   drag(dx, dy = 0) { this.yaw += dx * .009; this.spin = 0; this.el = clamp(this.el + dy * .25, -35, 70); this.rest = 5; }
   render(dt) {
     dt = Math.min(dt, .05); T.value += dt; this.fade = damp(this.fade, 1, 5, dt); const w = innerWidth, h = innerHeight, c = this.cam, B = this.box; ASP.value = w / h; c.aspect = w / h; if ((this.rest = (this.rest ?? 0) - dt) < 0) this.spin = damp(this.spin, .22, 1, dt);
-    if (this.batch) {
-      const sp = this.sp, d = this.dim, L = this.L, e = this.el * D; this.yaw += this.spin * dt; this.ph += dt * PI * 2 * (sp.an.m === 'crab' ? .35 : clamp(.62 / Math.pow(L, .42), .16, 1.7)) * (sp.an.m === 'jelly' ? .5 : 1); const y = this.yaw, fx = this.up ? S(y) * .06 : S(y + PI / 2), fy = this.up ? 1 : .0, fz = this.up ? C(y) * .06 : C(y + PI / 2), m = Math.hypot(fx, fy, fz);
-      this.batch.begin(); this.batch.add(-fx / m * d.cz * L, Y0 - (this.up ? d.cz : d.cy) * L, -fz / m * d.cz * L, L, fx / m, fy / m, fz / m, 0, this.ph, sp.an.m === 'crab' ? .35 : .55, 0, .5, .35, 0, 1, 0); this.batch.end();
+    if (this.man && this.folk.ready) { const a = this.yaw + this.spin * dt + PI / 2, F = this.folk, u = U.time.value; U.time.value = T.value; this.man.who ??= Object.assign(F.cast('diver'), { h: 1 }); F.begin(); F.add(this.man.who, S(a) * .2, Y0, C(a) * .2, 0, 0, 1, 0, dt, 0, null, 1, [S(a), .02, C(a)], { pose: 'fin', z: [S(a) * .02, -1, C(a) * .02], k: .5 }); F.end(); U.time.value = u; }
+    if (this.batch || this.man) {
+      const sp = this.sp ?? { an: {} }, d = this.dim, L = this.L, e = this.el * D; this.yaw += this.spin * dt; this.ph += dt * PI * 2 * (sp.an.m === 'crab' ? .35 : clamp(.62 / Math.pow(L, .42), .16, 1.7)) * (sp.an.m === 'jelly' ? .5 : 1); const y = this.yaw, fx = this.up ? S(y) * .06 : S(y + PI / 2), fy = this.up ? 1 : .0, fz = this.up ? C(y) * .06 : C(y + PI / 2), m = Math.hypot(fx, fy, fz);
+      if (this.batch) { this.batch.begin(); this.batch.add(-fx / m * d.cz * L, Y0 - (this.up ? d.cz : d.cy) * L, -fz / m * d.cz * L, L, fx / m, fy / m, fz / m, 0, this.ph, sp.an.m === 'crab' ? .35 : .55, 0, .5, .35, 0, 1, 0); this.batch.end(); }
       // fit the animal's own outline into the free part of the screen
       const flat = Math.max(d.l, d.w), wide = this.up ? d.w : Math.max(flat * .97, d.h), tall = this.up ? d.l : d.h * C(e) + flat * Math.abs(S(e)), t = Math.tan(c.fov * D / 2), R = Math.max(wide * L / (2 * t * c.aspect * B.w), tall * L / (2 * t * B.h)) * 1.06 / this.zoom + flat * L * .32; c.position.set(0, Y0 + S(e) * R, C(e) * R); c.near = R * .05; c.far = R * 6; c.lookAt(0, Y0, 0);
     }

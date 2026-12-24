@@ -23,7 +23,7 @@ export class Hunters {
   constructor(game) { this.g = game; this.on = false; this.wait = 1e9; this.shots = []; this.floats = []; this.last = { x: 0, z: 0 }; game.on('nudge', v => this.#hitBoat(v)); }
   /** Which seas they reach: not the ice, not far from land, not the deep dives. */
   suits(r) { return !!r?.boats?.length && !r.ice && !r.far && !(r.startDepth > 60); }
-  set(region) { this.clear(); this.region = region; this.wait = this.suits(region) ? rr(210, 420) : 1e9; if (this.suits(region)) setTimeout(() => this.g.vessels.ready(TYPE), 6000); }
+  set(region) { this.clear(); this.region = region; const on = this.suits(region) && this.g.W.kind !== 'diver'; this.wait = on ? rr(210, 420) : 1e9; if (on) setTimeout(() => this.g.vessels.ready(TYPE), 6000); }
   clear() { this.on = false; this.v = null; this.mind = null; for (const s of this.shots) s.m.visible = false; for (const f of this.floats) f.m.visible = false; this.shots = []; this.floats = []; for (const r of this.ropes ?? []) r.m.visible = false; }
   #make() { // meshes, on first use
     if (this.pool) return; const scene = this.g.st.scene, mat = this.g.vessels.cache[TYPE].mat, line = new THREE.MeshBasicNodeMaterial(); line.colorNode = Fn(() => vec4(lit({ albedo: vec3(.42, .37, .26), N: normalize(normalWorld), rough: float(.9) }), 1))(); const B = barrel(), H = harpoon(), mk = g => { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.frustumCulled = false; m.visible = false; scene.add(m); return m; };

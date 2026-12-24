@@ -54,7 +54,25 @@ const SPERM = [
   ...whale('Moby', 'whaleleap', [['br3', 'Deep breath', 'Stay under for 3 minutes', 3, 80, 'min'], ['br5', 'Steady heart', 'Stay under for 5 minutes', 5, 250, 'min'], ['br7', 'Iron lungs', 'Stay under for 7 minutes 30', 7.5, 600, 'min']]),
   B('depth', 'Depth', 'angler', p => p.stats.deep, ['deep200', 'Twilight', 'Swim below 200 m', 200, 75, 'm'], ['deep1000', 'Midnight', 'Swim below 1,000 m', 1000, 250, 'm'], ['sdeep1500', 'Where nobody looks', 'Swim below 1,500 m', 1500, 500, 'm'], ['sdeep2000', 'As deep as whales go', 'Swim below 2,000 m', 2000, 1200, 'm']),
 ];
-const SETS = { shark: SHARK, orca: ORCA, sperm: SPERM };
+const shot = (p, n) => Object.values(p.stats.shots).filter(s => s >= n).length, DIVER = [
+  B('photo', 'Photographer', 'camera', p => shot(p, 1), ['pho1', 'Say cheese', 'Photograph an animal', 1, 50], ['pho15', 'Holiday album', 'Photograph 15 species', 15, 150], ['pho50', 'Field notes', 'Photograph 50 species', 50, 400], ['pho120', 'Contributor', 'Photograph 120 species', 120, 900], ['pho250', 'Living catalogue', 'Photograph 250 species', 250, 2000]),
+  B('five', 'Five stars', 'stars', p => shot(p, 5), ['five1', 'Cover shot', 'Take a five-star picture', 1, 100], ['five10', 'Good light', 'Take five-star pictures of 10 species', 10, 300], ['five40', 'Exhibition', 'Take five-star pictures of 40 species', 40, 900]),
+  B('cert', 'Certificates', 'card', p => p.stats.cert, ['cert1', 'Advanced', 'Pass the course for 30 m', 1, 100], ['cert2', 'Deep', 'Pass the course for 40 m', 2, 250], ['cert3', 'Technical', 'Pass the course for 60 m', 3, 500], ['cert4', 'Trimix', 'Pass the course for 100 m', 4, 1200]),
+  B('clean', 'By the book', 'stop', p => p.stats.clean, ['cln1', 'Three minutes', 'Finish a dive with a safety stop and no harm done', 1, 60], ['cln10', 'Good habits', 'Finish 10 dives by the book', 10, 200], ['cln40', 'Instructor', 'Finish 40 dives by the book', 40, 500], ['cln120', 'Old and bold', 'Finish 120 dives by the book', 120, 1200]),
+  B('freed', 'Rescue', 'net', p => p.stats.freed, ['fre1', 'Loose ends', 'Cut an animal out of a net', 1, 100], ['fre5', 'Sharp knife', 'Free 5 animals', 5, 250], ['fre20', 'Lifeguard', 'Free 20 animals', 20, 600], ['fre60', 'Guardian', 'Free 60 animals', 60, 1300]),
+  B('tagged', 'Science', 'tag', p => p.stats.tagged, ['tag2', 'Field assistant', 'Tag 2 sharks', 2, 100], ['tag12', 'Researcher', 'Tag 12 sharks', 12, 350], ['tag40', 'Shark person', 'Tag 40 sharks', 40, 900]),
+  B('caged', 'In the cage', 'cage', p => p.stats.caged, ['cag1', 'Behind bars', 'Photograph white sharks from the cage', 1, 120], ['cag5', 'Regular guest', 'Do it 5 times', 5, 350], ['cag15', 'On first-name terms', 'Do it 15 times', 15, 900]),
+  B('wrecks', 'Wrecks', 'wreck', p => p.stats.wrecks, ['wrk1', 'Sunk', 'Survey a wreck', 1, 100], ['wrk5', 'Rust and coral', 'Survey 5 wrecks', 5, 300], ['wrk20', 'Marine archaeologist', 'Survey 20 wrecks', 20, 900]),
+  B('night', 'Night dives', 'moon', p => p.stats.night, ['nig1', 'Lights on', 'Make a dive after dark', 1, 80], ['nig10', 'Night shift', 'Make 10 dives after dark', 10, 300], ['nig30', 'Nocturnal', 'Make 30 dives after dark', 30, 800]),
+  B('foes', 'Cool head', 'duel', p => p.stats.foes + p.stats.shaken, ['cool1', 'Stared down', 'Make an attacker give up', 1, 100], ['cool10', 'Nerves of steel', 'Make 10 attackers give up', 10, 300], ['cool40', 'Not on the menu', 'Make 40 attackers give up', 40, 800]),
+  B('ddepth', 'Depth', 'angler', p => p.stats.deep, ['ddeep17', 'Under pressure', 'Dive below 17 m', 17, 60, 'm'], ['ddeep28', 'No more red', 'Dive below 28 m', 28, 150, 'm'], ['ddeep38', 'Recreational limit', 'Dive below 38 m', 38, 300, 'm'], ['ddeep58', 'Long way up', 'Dive below 58 m', 58, 600, 'm'], ['ddeep95', 'Where few have been', 'Dive below 95 m', 95, 1500, 'm']),
+  ...pick('species', 'regions'),
+  B('distance', 'Distance', 'turtle', p => p.stats.dist / 1000, ['dkm3', 'Warm-up', 'Swim 3 km', 3, 80, 'km'], ['dkm15', 'Strong legs', 'Swim 15 km', 15, 250, 'km'], ['dkm50', 'Endless fins', 'Swim 50 km', 50, 700, 'km']),
+  ...pick('missions'),
+  B('time', 'Time at sea', 'glass', p => p.played / 3600, ['hr1', 'Wet hair', 'Spend an hour in the water', 1, 60, 'h'], ['hr5', 'Regular', 'Spend 5 hours in the water', 5, 200, 'h'], ['hr20', 'Salt in the blood', 'Spend 20 hours in the water', 20, 500, 'h'], ['hr60', 'More fish than human', 'Spend 60 hours in the water', 60, 1200, 'h']),
+  DAILY(),
+];
+const SETS = { shark: SHARK, orca: ORCA, sperm: SPERM, diver: DIVER };
 const AGE = { 1: [3], 2: [2, 5], 3: [1, 3, 5], 4: [1, 3, 4, 5], 5: [1, 2, 3, 4, 5] };
 export const AGES = [null, 'Bone', 'Slate', 'Amber', 'Black', 'Opal'];
 const LISTS = Object.fromEntries(Object.entries(SETS).map(([k, l]) => [k, l.flatMap(b => b.steps.map((s, i) => Object.assign(s, { b, i, age: AGE[b.steps.length][i] })))]));

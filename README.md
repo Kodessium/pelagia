@@ -1,6 +1,6 @@
 # Pelagia
 
-Be a shark, an orca or a sperm whale in the real oceans of Earth. A 3D open-world game that runs in the browser: choose who you are, pick a sea on the globe, dive in, hunt, survive and complete missions among the animals that really live there.
+Be a shark, an orca, a sperm whale or a scuba diver in the real oceans of Earth. A 3D open-world game that runs in the browser: choose who you are, pick a sea on the globe, dive in, hunt, survive and complete missions among the animals that really live there.
 
 **Play: https://kodessium.github.io/pelagia/**
 
@@ -25,6 +25,20 @@ Use a current version of Chrome or Edge with hardware acceleration on. It runs o
 | Save a checkpoint | K |
 | Pause | Esc or P |
 
+The diver uses the keyboard differently:
+
+| Action | Key |
+| --- | --- |
+| Look | Mouse |
+| Swim, back up, sideways | W, S, A, D |
+| Up, down | Space, C |
+| Hurry (dangerous on the way up) | Shift |
+| Look through the camera | Right mouse button |
+| Take a picture | Click |
+| Torch | F |
+| Use your hands: cut a net, change tanks, attach a tag | Hold E |
+| Look at the dive computer | Hold R |
+
 Gamepads and touch screens work too, but have had little testing.
 
 ## Who you can be
@@ -34,18 +48,20 @@ Gamepads and touch screens work too, but have had little testing.
 | Shark | 19 species. Electric sense, territory, cleaning stations, and you can change species between dives. |
 | Orca | Breathes air. Hunts with a family of three, washes seals off the ice with its wave, herds fish, finds prey by echo. |
 | Sperm whale | Holds its breath for minutes, dives past 1,000 m by the light of its own clicks, and fights giant squid. |
+| Diver | Sees through a mask, with hands, torch and dive computer. Breathes from a tank that empties faster the deeper you go, has to come up slowly and stop on the way, and photographs instead of hunting. Certificates open the water from 18 m down to 100 m. |
 
 You can keep two characters, each with its own level, badges, missions and checkpoints.
 
 ## What is in it
 
 - 28 dive regions and any other sea on the globe, with the real sea floor, water temperature and currents.
-- Three kinds of character that grow as you live, and sea life limited to the species found in each region and depth.
+- Three kinds of animal that grow as you live, a diver who earns certificates, and sea life limited to the species found in each region and depth.
 - You can bite anything, and leap at people who stand at the edge of a boat.
 - A species catalogue: 441 animals in 3D with their real size, weight, depth, lifespan, food, range and conservation status, where to meet them, and which ones you have met.
-- A profile page with your whole life in numbers, a map of the seas you have visited, and badges of its own for each kind of character: 78 steps for the shark, 70 for the orca, 67 for the sperm whale.
+- A profile page with your whole life in numbers, a map of the seas you have visited, and badges of its own for each kind of character: 78 steps for the shark, 70 for the orca, 67 for the sperm whale, 63 for the diver.
+- Diving by the real rules: nitrogen in the body follows the Bühlmann ZH-L16C model, six times faster than life. Missions to photograph species, survey wrecks, free animals from nets, tag sharks and watch white sharks from a cage. The best picture of every species is kept in an album.
 - Automatic and manual checkpoints, and saves you can download and load on another computer.
-- A daily challenge: a ring race, a feast, a census of species, time in the air, seals to wash off the ice, animals to find by echo, or a deep dive. It changes at 00:00 UTC, and everyone gets the same place, the same animals and an animal of the same size.
+- A daily challenge: a ring race, a feast, a census of species, time in the air, seals to wash off the ice, animals to find by echo, a photo contest, or a deep dive. It changes at 00:00 UTC, and everyone gets the same place, the same animals and an animal of the same size.
 - A leaderboard with each player's country: experience, time in the water, victims, badges, missions, species met and the daily challenge, this week or since joining, for the whole world, for one country, or for one kind of character.
 - Working boats and ships with crew, guests and divers who react to you.
 - Bigger sharks, orcas and other rivals that attack you, and shark hunters or whale poachers with harpoons to escape from.

@@ -1,5 +1,6 @@
 // Loads the packed real-world datasets and answers planet-wide queries (depth, temperature, currents).
 import { REGIONS, REGION_BY_ID } from './regions.js';
+import { SPECIES } from './species.js';
 import { CAST } from './characters.js';
 import { gcKm } from '../core/geo.js';
 const url = f => `${import.meta.env.BASE_URL}data/${f}`;
@@ -31,9 +32,14 @@ export const earth = {
   patchNear(lat, lon) { let best = null, bd = 1e9; REGIONS.forEach((r, k) => { const d = gcKm(lat, lon, r.lat, r.lon); if (d < bd) { bd = d; best = k; } }); return bd < 26 ? best : -1; },
   /** A region as this player meets it. Nobody who breathes air starts in the dark, and a sperm whale starts over deep water, off the coast. */
   waters(r, play) {
-    if (!play?.air || r.wet) return r; const id = play.kind, deep = CAST[id].offshore ?? 0, c = r.wet0 ??= {}; if (c[id]) return c[id]; if (!deep && !r.startDepth) return r;
+    if (play?.tank) return this.inshore(r); if (!play?.air || r.wet) return r; const id = play.kind, deep = CAST[id].offshore ?? 0, c = r.wet0 ??= {}; if (c[id]) return c[id]; if (!deep && !r.startDepth) return r;
     const at = r.id === 'custom' ? [r.lat, r.lon, r.site.depth, 0] : deep ? this.offshore(r, deep) : [r.lat, r.lon, r.site.depth, 0]; const [lat, lon, depth, km] = at, t = this.surfaceTemp(lat, lon, 7), fauna = localFauna(r.fauna, lat, lon, t, depth); if (deep) for (const f of ABYSS) if (!fauna.some(o => o[0] === f[0])) fauna.push(f);
     return c[id] = { ...r, wet: r, off: [lat, lon], km, startDepth: undefined, site: { kind: r.id !== 'custom' && !km ? r.site.kind : depth > 1200 ? 'open' : r.site.kind, depth: Math.round(depth) }, fauna, megaSchool: undefined };
+  },
+  /** Where a diver meets a region: over a bottom that can be reached, close to the nearest shore if need be, else in the blue water above the deep. */
+  inshore(r) {
+    if (r.wet || r.site.depth <= 45 && !r.startDepth) return r; const c = r.wet0 ??= {}; if (c.diver) return c.diver; let at = null; if (r.id !== 'custom') for (let d = 6; d < 330 && !at; d += 6) for (let k = 0, n = Math.max(8, Math.round(d / 4)); k < n && !at; k++) { const a = k / n * 2 * Math.PI, la = r.lat + Math.cos(a) * d / 111, lo = r.lon + Math.sin(a) * d / 111 / Math.cos(r.lat * Math.PI / 180), e = -this.elevation(la, lo); if (e > 9 && e < 38 && [[.06, 0], [-.06, 0], [0, .08], [0, -.08]].filter(([u, v]) => { const h = -this.elevation(la + u, lo + v); return h > 6 && h < 220; }).length > 2) at = [la, lo, e, d]; }
+    const [lat, lon, depth, km] = at ?? [r.lat, r.lon, r.site.depth, 0], t = this.surfaceTemp(lat, lon, 7), kind = !at ? r.site.kind : Math.abs(lat) > 62 || t < 1.5 ? 'polar' : t > 23.5 ? 'reef' : 'kelp'; return c.diver = { ...r, wet: r, off: [lat, lon], km, startDepth: undefined, site: { kind, depth: Math.round(depth) }, fauna: localFauna(r.fauna, lat, lon, t, depth, 26), megaSchool: undefined };
   },
   /** The nearest water at least that deep, with room around it: [lat, lon, depth, km from the region]. */
   offshore(r, min) {
@@ -66,12 +72,14 @@ const OFFSHORE = new Set('bluefinTuna bluefinTunaS blackfinTuna sockeye pacificH
 const DEEP = new Set('spermWhale lanternfish hatchetfish anglerfish viperfish gulperEel vampireSquid dumboOctopus siphonophore giantSquid grenadier deepJelly goblinShark frilledShark bigfinSquid humboldtSquid giantIsopod'.split(' '));
 const BLACK_SEA = 'commonDolphin bottlenose harborPorpoise moonJelly spinyDogfish mullet'.split(' ');
 const OPEN = { warm: ['yellowfinTuna', 'skipjack', 'mahi', 'flyingFish', 'spinnerDolphin', 'silkyShark', 'lanternfish', 'wahoo', 'loggerhead'], mild: ['commonDolphin', 'blueShark', 'sunfish', 'finWhale', 'lanternfish', 'shortfinMako', 'moonJelly'], cold: ['finWhale', 'minke', 'orca', 'humpback', 'moonJelly', 'lanternfish', 'combJelly'] };
-function localFauna(list, lat, lon, t, depth) {
-  const b = basin(lat, lon), at = k => REGIONS.filter(r => r.fauna.some(f => f[0] === k)), fits = k => depth > 500 ? WIDE.has(k) || OFFSHORE.has(k) : depth > 180 || !DEEP.has(k), ok = k => fits(k) && (WIDE.has(k) || at(k).some(r => basin(r.lat, r.lon) === b && gcKm(lat, lon, r.lat, r.lon) < 5200)), out = list.filter(f => ok(f[0])); if (b === 'M' && lat > 40.8 && lon > 27.4) return BLACK_SEA.map(k => at(k)[0].fauna.find(f => f[0] === k));
+/** reach: only animals that also live this shallow, for a diver; the blue water gets its own visitors then. */
+function localFauna(list, lat, lon, t, depth, reach = 0) {
+  const b = basin(lat, lon), at = k => REGIONS.filter(r => r.fauna.some(f => f[0] === k)), fits = k => reach && !(SPECIES[k]?.dz[0] < reach) ? false : depth > 500 ? WIDE.has(k) || OFFSHORE.has(k) : depth > 180 || !DEEP.has(k), ok = k => fits(k) && (WIDE.has(k) || at(k).some(r => basin(r.lat, r.lon) === b && gcKm(lat, lon, r.lat, r.lon) < 5200)), out = list.filter(f => ok(f[0])); if (b === 'M' && lat > 40.8 && lon > 27.4) return BLACK_SEA.map(k => at(k)[0].fauna.find(f => f[0] === k));
   // Top up with neighbours from the same basin and climate, then with ocean wanderers.
   const add = f => { if (out.length < 13 && !out.some(o => o[0] === f[0])) out.push(f); }; for (const r of REGIONS.filter(r => basin(r.lat, r.lon) === b && Math.abs(earth.surfaceTemp(r.lat, r.lon, 7) - t) < 4 && r.site.depth < 1500 && gcKm(lat, lon, r.lat, r.lon) < 5200)) if (list.length - out.length > 2) r.fauna.filter(f => ok(f[0])).forEach(add);
-  for (const k of OPEN[t > 21 ? 'warm' : t > 9 ? 'mild' : 'cold']) { const f = fits(k) && at(k)[0]?.fauna.find(f => f[0] === k); if (f) add(f); } return out;
+  for (const k of [...OPEN[t > 21 ? 'warm' : t > 9 ? 'mild' : 'cold'], ...(reach ? BLUE : [])]) { const f = fits(k) && at(k)[0]?.fauna.find(f => f[0] === k); if (f) add(f); } return out;
 }
+const BLUE = ['oceanicWhitetip', 'whaleShark', 'oceanicManta', 'greenTurtle', 'manOWar', 'moonJelly', 'scallopedHammerhead', 'sunfish', 'leatherback'];
 function seaName(lat, lon, r) {
   const boxes = [[30, 46, -6, 36, 'Mediterranean Sea'], [12, 30, 32, 44, 'Red Sea'], [23, 30, 47, 57, 'Persian Gulf'], [8, 25, 50, 75, 'Arabian Sea'], [5, 23, 80, 98, 'Bay of Bengal'], [0, 23, 105, 121, 'South China Sea'], [5, 25, 122, 140, 'Philippine Sea'], [35, 52, 128, 142, 'Sea of Japan'], [44, 60, 142, 160, 'Sea of Okhotsk'], [52, 66, 162, 180, 'Bering Sea'], [52, 66, -180, -158, 'Bering Sea'], [18, 31, -98, -81, 'Gulf of Mexico'], [9, 22, -88, -60, 'Caribbean Sea'], [51, 62, -4, 9, 'North Sea'], [54, 66, 10, 30, 'Baltic Sea'], [58, 72, -30, 14, 'Norwegian Sea'], [51, 66, -95, -78, 'Hudson Bay'], [55, 72, -65, -45, 'Labrador Sea'], [68, 82, 16, 60, 'Barents Sea'], [-48, -28, 148, 174, 'Tasman Sea'], [-26, -9, 145, 165, 'Coral Sea'], [-79, -60, -62, -20, 'Weddell Sea'], [-79, -68, 160, 180, 'Ross Sea'], [40, 47, 27, 42, 'Black Sea']];
   for (const [a, b, c, d, n] of boxes) if (lat > a && lat < b && lon > c && lon < d) return n;

@@ -2,7 +2,7 @@
 // (bubbles, spray, silt, blood, scales, vent smoke, whale blows, wake foam, ink).
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, uniform, texture, uv, float, vec2, vec3, vec4, sin, cos, abs, max, min, mix, pow, exp, dot, normalize, smoothstep, fract, floor, length, select, positionGeometry, positionWorld, cameraPosition, varyingProperty, step, clamp, mod } from 'three/tsl';
-import { U, tex, plights, envRadiance, applyFog } from './optics.js';
+import { U, tex, plights, coneOf, envRadiance, applyFog } from './optics.js';
 import { P } from '../core/stage.js';
 export const K = { bubble: 0, spray: 1, silt: 2, blood: 3, scale: 4, smoke: 5, blow: 6, foam: 7, ink: 8, sheet: 9 };
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7); return g; };
@@ -16,7 +16,7 @@ export class FX {
     m.positionNode = Fn(() => {
       const o = S.xyz.mul(B).add(vec3(sin(U.time.mul(.21).add(S.w.mul(40))), U.time.mul(-.045), cos(U.time.mul(.17).add(S.w.mul(70)))).mul(vec3(.35, 1, .35))).add(this.uFall), c = cameraPosition, w = fract(o.sub(c).div(B)).sub(.5).mul(B).toVar(), d = length(w).toVar(), p = c.add(w).toVar();
       const big = step(.965, S.w), sz = mix(S.w.mul(.0032).add(.0016), float(.011), big), px = max(sz, d.mul(P.tan.y).mul(.0009)), E = envRadiance(vec3(0, 1, 0), max(p.y.negate(), .01));
-      const lamp = vec3(0).toVar(); for (let i = 0; i < 3; i++) { const q = plights.pos.element(i), r = length(q.xyz.sub(p)); lamp.addAssign(plights.col.element(i).rgb.mul(smoothstep(q.w, 0, r)).div(r.mul(r).mul(.08).add(1)).mul(step(.01, q.w))); }
+      const lamp = vec3(0).toVar(); for (let i = 0; i < 3; i++) { const q = plights.pos.element(i), r = length(q.xyz.sub(p)); lamp.addAssign(plights.col.element(i).rgb.mul(coneOf(plights.col.element(i).w, q.xyz.sub(p).div(max(r, .01)))).mul(smoothstep(q.w, 0, r)).div(r.mul(r).mul(.08).add(1)).mul(step(.01, q.w))); }
       const bio = this.uGlow.mul(step(.93, fract(S.x.mul(37.7)))).mul(pow(max(sin(U.time.mul(S.y.mul(1.3).add(.4)).add(S.z.mul(90))), 0), 14));
       vA.assign(vec4(E.mul(.42).add(lamp.mul(.9)).mul(exp(U.c.mul(d).negate())).mul(smoothstep(B * .5, B * .28, d)).mul(smoothstep(.12, .7, d)).mul(sz.mul(sz).div(px.mul(px)).mul(.75).add(.25)).mul(this.uSnow).mul(step(p.y, U.lens.x)).add(vec3(.1, .75, 1).mul(bio).mul(smoothstep(B * .5, 2, d))), big));
       return p.add(P.right.mul(positionGeometry.x).add(P.up.mul(positionGeometry.y)).mul(px));
@@ -52,7 +52,7 @@ export class FX {
       a.assign(is(K.bubble).mul(ring)); c.assign(mix(c, E.mul(1.0).add(S.mul(.55)), is(K.spray).add(is(K.blow)).add(is(K.foam)).add(is(K.sheet)))); { const w = texture(tex.noise, uv().mul(.55).add(vec2(vK.z.mul(9), vK.z.mul(23)))), rag = w.b.mul(.6).add(w.g.mul(.4)), th = vK.w.mul(.42).add(.26).add(r.mul(.20)); a.addAssign(is(K.sheet).mul(smoothstep(th, th.add(.13), rag)).mul(smoothstep(1, .55, r)).mul(.82)); c.mulAssign(mix(float(1), rag.mul(1.1).add(.45), is(K.sheet))); } a.addAssign(is(K.spray).mul(smoothstep(1, .2, r)).mul(.55)); a.addAssign(is(K.blow).mul(cloud).mul(.42)); const web = texture(tex.noise, Pw.xz.mul(.083).add(n.mul(.05))).b.mul(.62).add(texture(tex.noise, Pw.xz.mul(.29)).b.mul(.38)); a.addAssign(is(K.foam).mul(smoothstep(1, .35, r.add(n.sub(.5).mul(.9)))).mul(smoothstep(float(.18).add(vK.w.mul(.42)), float(.62).add(vK.w.mul(.30)), web)).mul(.72));
       c.assign(mix(c, vec3(.62, .54, .42).mul(E.add(S.mul(.4))), is(K.silt))); a.addAssign(is(K.silt).mul(cloud).mul(.34)); c.assign(mix(c, vec3(.42, .02, .015).mul(E.mul(1.5).add(S.mul(.6))), is(K.blood))); a.addAssign(is(K.blood).mul(cloud).mul(.6));
       const gl = pow(abs(sin(U.time.mul(9).add(vK.z.mul(100)))), 6); c.assign(mix(c, E.add(S).mul(gl.mul(2.4).add(.35)), is(K.scale))); a.addAssign(is(K.scale).mul(smoothstep(1, .6, max(abs(q.x), abs(q.y).mul(1.7)))));
-      const lamp = vec3(0).toVar(); for (let i = 0; i < 3; i++) { const p = plights.pos.element(i), d = length(p.xyz.sub(Pw)); lamp.addAssign(plights.col.element(i).rgb.mul(smoothstep(p.w, 0, d)).div(d.mul(d).mul(.06).add(1)).mul(step(.01, p.w))); }
+      const lamp = vec3(0).toVar(); for (let i = 0; i < 3; i++) { const p = plights.pos.element(i), d = length(p.xyz.sub(Pw)); lamp.addAssign(plights.col.element(i).rgb.mul(coneOf(plights.col.element(i).w, p.xyz.sub(Pw).div(max(d, .01)))).mul(smoothstep(p.w, 0, d)).div(d.mul(d).mul(.06).add(1)).mul(step(.01, p.w))); }
       c.assign(mix(c, vec3(.035, .032, .03).mul(E.add(.02)).add(lamp.mul(.035)).add(vec3(.026, .030, .034).mul(U.scoto).mul(n2.mul(.9).add(.15))), is(K.smoke))); a.addAssign(is(K.smoke).mul(cloud).mul(.75)); c.assign(mix(c, vec3(.012, .01, .012).mul(E), is(K.ink))); a.addAssign(is(K.ink).mul(cloud).mul(.85));
       return vec4(applyFog(c, Pw), a.mul(vK.y).clamp(0, 1));
     })();

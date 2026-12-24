@@ -7,7 +7,7 @@ const START = { xp: 6000, vic: 6000, mis: 8, bad: 30, spe: 40 }, RATE = { xp: 50
 export const PAUSE = 15; // seconds between two reports of one player
 /** Turns what the game sent for one character into clean numbers, or null when it makes no sense. */
 export function report(c) {
-  if (!c || typeof c !== 'object' || typeof c.cid !== 'string' || !/^[a-z0-9]{10}$/.test(c.cid) || !['shark', 'orca', 'sperm'].includes(c.kind)) return null; const o = { cid: c.cid, kind: c.kind, fresh: c.fresh === true };
+  if (!c || typeof c !== 'object' || typeof c.cid !== 'string' || !/^[a-z0-9]{10}$/.test(c.cid) || !['shark', 'orca', 'sperm', 'diver'].includes(c.kind)) return null; const o = { cid: c.cid, kind: c.kind, fresh: c.fresh === true };
   for (const k of COLS) { const v = c[k]; if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MOST[k]) return null; o[k] = Math.floor(v); } return o;
 }
 /**

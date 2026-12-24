@@ -8,6 +8,8 @@ export class Shark {
   constructor(scene, key) { this.scene = scene; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.f = new THREE.Vector3(0, 0, -1); this.head = new THREE.Vector3(); this.set(key); }
   set(key) { this.batch?.dispose(); this.key = key; this.sp = { ...SPECIES[key] }; const p = this.play = this.sp.play; this.kind = p.kind ?? 'shark'; this.ride = p.ride ?? .07; this.eye = p.eye ?? [.418, .082]; this.L = this.sp.L; this.max = p.speed; this.power = p.bite; this.endur = p.stamina; this.senseK = p.sense ?? 1; this.batch = new CreatureBatch(this.scene, this.sp, 1, { hero: true }); this.chain = chain(this.batch.lods[0].g, [.045, .10, .17, .26, .36, .47, .58, .69, .80], true); this.trunk = Math.max(...this.chain.filter(b => b.k === 1 && !b.x).map(b => b.r)); this.chain.push({ x: 0, y: this.eye[1], z: this.eye[0], r: .022, m: .17, k: 1 }); /* the last ball is the eye the player sees through */ this.reset(); }
   reset() { this.yaw = 0; this.pitch = 0; this.roll = 0; this.yv = 0; this.pv = 0; this.bend = 0; this.speed = 2; this.phase = 0; this.grip = 0; this.twist = 0; this.lift = 0; this.nose = null; this.over = null; this.jaw = 0; this.biteT = 0; this.air = false; this.airT = 0; this.stamina = 1; this.lunge = 0; this.vel.set(0, 0, 0); this.shake = 0; this.beat = 1; this.amp = .5; }
+  /** Makes room for another kind of body. */
+  free() { this.batch?.dispose(); this.batch = null; }
   forward(o = new THREE.Vector3()) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   startBite() { if (this.biteT > 0) return false; this.biteT = .62; this.lunge = 1; return true; }
   // w: { ground(x,z), exact(x,z), wave(x,z), current: Vector3, storm }

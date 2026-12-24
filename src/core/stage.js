@@ -5,7 +5,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { U, tex, hullShade, setShadows, sunLight, waterFog } from '../world/optics.js';
 
-export const P = { camPos: uniform(new THREE.Vector3()), right: uniform(new THREE.Vector3()), up: uniform(new THREE.Vector3()), fwd: uniform(new THREE.Vector3()), tan: uniform(new THREE.Vector2(1, 1)), wet: uniform(0), hurt: uniform(0), speed: uniform(0), vign: uniform(.3), cine: uniform(0), rayK: uniform(1), fade: uniform(0), blood: uniform(0) };
+export const P = { camPos: uniform(new THREE.Vector3()), right: uniform(new THREE.Vector3()), up: uniform(new THREE.Vector3()), fwd: uniform(new THREE.Vector3()), tan: uniform(new THREE.Vector2(1, 1)), wet: uniform(0), hurt: uniform(0), speed: uniform(0), vign: uniform(.3), cine: uniform(0), rayK: uniform(1), fade: uniform(0), blood: uniform(0), mask: uniform(0) };
 export const TIERS = {
   ultra: { shadow: 2048, rays: 26, rings: 230, segs: 320, scaleMax: 1.5, tex: 1024, flora: 1.15, fish: 1.2 },
   high:  { shadow: 2048, rays: 18, rings: 210, segs: 256, scaleMax: 1, tex: 1024, flora: 1, fish: 1 },
@@ -29,6 +29,8 @@ export class Stage {
   async #guess() { if (!this.webgpu) return 'medium'; const a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), i = a?.info ?? {}, s = `${i.vendor} ${i.architecture} ${i.description}`.toLowerCase(); if (/nvidia|rdna|apple|xe-hpg|bmg/.test(s)) return /blackwell|lovelace|ampere|rdna-[345]|apple/.test(s) ? 'ultra' : 'high'; return /intel|amd|qualcomm|arm|gen-/.test(s) ? 'medium' : 'high'; }
   size() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 3840 / w, 2160 / h * 1.2); this.renderer.setPixelRatio(Math.max(.5, r)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   build() {
+    // distance to the edge of a mask's window, in heights of the picture: positive inside the glass
+    const maskEdge = (uv0, asp) => { const p = uv0.sub(.5).mul(2).mul(vec2(asp, 1)).toVar(), h = vec2(asp.mul(1.015), 1.03), r = min(.62, asp.mul(.86)), q = abs(p).sub(h).add(r), box = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(r).negate(), n = p.sub(vec2(0, 1.26)).div(vec2(.27, .46)), nose = length(n).sub(1).mul(.32); return min(box, nose).mul(.5); };
     const sp = this.pass = pass(this.scene, this.camera); sp.setResolutionScale(this.scale); const col = sp.getTextureNode('output'), vz = sp.getViewZNode();
     const rayDir = Fn(([s]) => { const n = s.mul(2).sub(1); return P.fwd.add(P.right.mul(n.x.mul(P.tan.x))).add(P.up.mul(n.y.negate().mul(P.tan.y))); });
     const N = this.T.rays; let rays = null;
@@ -46,6 +48,7 @@ export class Stage {
       off.addAssign(vec2(sin(s0.y.mul(13).add(U.time.mul(1.1))), cos(s0.x.mul(11).add(U.time.mul(.9)))).mul(.0011).mul(under));
       If(P.wet.greaterThan(.01), () => { // drops running down the eye after a breach
         const g = s0.mul(vec2(asp, 1)).mul(vec2(17, 10)), run = U.time.mul(.22), c = floor(g.add(vec2(0, run.negate()))), h = texture(tex.noise, c.add(.5).div(64)).level(0), f = fract(g.add(vec2(0, run.negate()))).sub(vec2(h.r.mul(.5).add(.25), h.g.mul(.5).add(.25))), l = length(f.mul(vec2(1, .75))), rad = h.b.mul(.16).add(.03), m = smoothstep(rad, rad.mul(.35), l).mul(step(h.w, .45)).mul(smoothstep(0, .35, P.wet)); off.addAssign(f.mul(m).mul(-.11)); off.addAssign(texture(tex.noise, s0.mul(vec2(1.3, .5)).add(vec2(0, U.time.mul(-.08)))).level(1).rg.sub(.5).mul(.018).mul(P.wet)); });
+      off.addAssign(s0.sub(.5).mul(smoothstep(.10, -.02, maskEdge(s0, asp))).mul(P.mask).mul(-.045)); // the rim of the glass bends the light
       const s = clamp(s0.add(off), .001, .999), e = s0.sub(.5), ca = e.mul(dot(e, e)).mul(P.speed.mul(.012).add(.0028)), c = vec3(col.sample(s.add(ca)).r, col.sample(s).g, col.sample(s.sub(ca)).b).toVar();
       if (rays) c.addAssign(rays.sample(s).rgb);
       c.assign(mix(c, c.mul(.55).add(U.down.mul(vec3(.01, .05, .06))), men));
@@ -57,13 +60,16 @@ export class Stage {
       c.mulAssign(float(1).sub(smoothstep(.08, .62, v.mul(1.25)).mul(P.vign))); c.assign(mix(c, vec3(luminance(c)).mul(vec3(1.15, .22, .18)), smoothstep(.06, .42, v).mul(P.hurt)));
       c.assign(mix(c, c.mul(vec3(1.1, .5, .45)), P.blood.mul(.5)));
       const ex = max(c.b.sub(c.g), 0).toVar(); c.addAssign(vec3(.035, .17, -.10).mul(ex)); const eg = max(c.g.sub(max(c.r, c.b)), 0).toVar(); c.addAssign(vec3(.20, -.16, .16).mul(eg)); // cone overlap: pure deep-water blue never looks like a blue LED
+      { /* a diving mask: black silicone round the glass and over the nose, with a little of the water's own light shining through it */
+        const d = maskEdge(screenUV, asp).toVar(), skirt = smoothstep(.012, -.012, d).toVar(), inner = smoothstep(.0, -.05, d).mul(.6).add(.4), lit0 = U.down.mul(exp(U.kd.mul(max(P.camPos.y.negate(), 0)).negate())).mul(E).mul(WB), sheen = smoothstep(.022, .0, abs(d.sub(.012))).mul(smoothstep(.1, -.45, e.y)).mul(.10);
+        const rub = lit0.mul(vec3(.010, .014, .015)).mul(smoothstep(-.30, .0, d).mul(.75).add(.25)).mul(inner).add(vec3(.0015)); c.assign(mix(c.mul(mix(float(1), smoothstep(-.02, .16, d).mul(.42).add(.58), P.mask)).add(lit0.mul(sheen).mul(.35).mul(P.mask)), rub, skirt.mul(P.mask))); }
       const g = fract(sin(dot(screenCoordinate.xy.add(fract(U.time).mul(311)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(.5); c.addAssign(g.mul(.014).mul(c.add(.02)));
       const bar = step(abs(e.y).mul(2), float(1).sub(max(float(1).sub(asp.div(2.39)), 0).mul(P.cine))); c.mulAssign(bar); return vec4(max(c, 0).mul(float(1).sub(P.fade)), 1);
     })();
     const RP = this.rp = new THREE.RenderPipeline(this.renderer); RP.outputColorTransform = false; RP.outputNode = this.tier === 'low' ? renderOutput(grade) : fxaa(renderOutput(grade));
   }
   // Eye adaptation from the analytic light level where the shark is.
-  adapt(dt, depth) { const D = U.down.value, K = U.kd.value, z = Math.max(0, depth), L = (D.x * Math.exp(-K.x * z) * .25 + D.y * Math.exp(-K.y * z) * .5 + D.z * Math.exp(-K.z * z) * .35) * (z > 0 ? .6 : 1), want = Math.min(26, (z > 0 ? .86 : .62) / Math.pow(Math.max(L, 1e-5) / 1.9, .74)); this.exposure += (want - this.exposure) * (1 - Math.exp(-dt * (z === 0 && want < this.exposure ? 9 : want < this.exposure ? 2.6 : 1.1))); if (this.snap) { this.snap = 0; this.exposure = want; } /* moved by the game, not by swimming */ this.uExp.value = this.exposure;
+  adapt(dt, depth) { const D = U.down.value, K = U.kd.value, z = Math.max(0, depth), L = (D.x * Math.exp(-K.x * z) * .25 + D.y * Math.exp(-K.y * z) * .5 + D.z * Math.exp(-K.z * z) * .35) * (z > 0 ? .6 : 1) + (this.lampL ?? 0) /* a torch keeps the eye from getting used to the dark */, want = Math.min(26, (z > 0 ? .86 : .62) / Math.pow(Math.max(L, 1e-5) / 1.9, .74)); this.exposure += (want - this.exposure) * (1 - Math.exp(-dt * (z === 0 && want < this.exposure ? 9 : want < this.exposure ? 2.6 : 1.1))); if (this.snap) { this.snap = 0; this.exposure = want; } /* moved by the game, not by swimming */ this.uExp.value = this.exposure;
     // Colour constancy: the eye partly discounts the blue-green cast of the light around it, as a diver's eye does.
     const r = D.x * Math.exp(-K.x * z), g = D.y * Math.exp(-K.y * z), b = D.z * Math.exp(-K.z * z), m = Math.max((r * .3 + g * .5 + b * .2), 1e-6), p = z > 0 ? .30 : 0, w = this.uWB.value, k = 1 - Math.exp(-dt * 1.5), f = v => Math.min(1.9, Math.max(.72, Math.pow(Math.max(v / m, 1e-3), -p))); w.x += (f(r) - w.x) * k; w.y += (f(g) - w.y) * k; w.z += (f(b) - w.z) * k; U.scoto.value = (this.scotoK ?? 1) * Math.min(.085, .0016 / Math.max(L, .0022) * .12) * Math.min(1, z / 30 + (D.y < .1 ? 1 : 0)); }
   frame(dt) {

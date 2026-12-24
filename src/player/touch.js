@@ -9,7 +9,7 @@ export class Touch {
   constructor(game) { this.g = game; this.mine = []; this.cams = []; this.hits = []; this.cool = 0; this.sea = new THREE.Vector3(); }
   /** Everything solid within r of a point, except the seabed. */
   #gather(p, r, L, animals) {
-    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); if (animals && g.shark.over && L.length) { if (g.shark.air) { const v = g.shark.over, i = L.findIndex(e => e.v === v); if (i >= 0) L.splice(i, 1); } else g.shark.over = null; } /* a leap that clears a boat */ g.ice?.solids(p, r, L);
+    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); g.props?.solids(p, r, L); if (animals && g.shark.over && L.length) { if (g.shark.air) { const v = g.shark.over, i = L.findIndex(e => e.v === v); if (i >= 0) L.splice(i, 1); } else g.shark.over = null; } /* a leap that clears a boat */ g.ice?.solids(p, r, L);
     if (animals) { const P = g.shark; for (const q of g.fauna.groups) { if (!q.list || q.sleep > 0 || q.sp.L < max(.4, P.L * .14) || q.sp.trans || SOFT.test(q.sp.b)) continue; for (const a of q.list) { if (a.fly || BUSY.test(a.st) || hypot(a.x - p.x, a.y - p.y, a.z - p.z) > a.L * .55 + r) continue; let c = chains.get(q.sp.key); if (!c) { const m = q.batch?.lods.at(-1).g; if (!m) continue; chains.set(q.sp.key, c = chain(m, TUBE)); } const w = a.L ** 3 / (a.L ** 3 + P.L ** 3); L.push({ by: 'animal', a, c, w, reach: a.L * .6, x: a.x, y: a.y, z: a.z }); } } }
     return L;
   }
