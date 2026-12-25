@@ -2,9 +2,14 @@
 // The ids of the steps are stored in saves, so they never change; new steps and badges can be added freely.
 import { REGIONS } from './regions.js';
 import { SPECIES, KINDS } from './species.js';
+import { LEGENDS } from './legends.js';
+import { UPS } from './growth.js';
 const count = o => Object.keys(o).length, grown = p => Object.values(p.size).filter(z => z >= 1.345).length, best = p => Math.max(0, ...Object.values(p.size).map(z => z - 1)), M = (p, k) => p.stats.missions[k] ?? 0, PLAY = Object.values(SPECIES).filter(s => s.play && !s.play.kind).length;
 // Step: id, title, what to do, how many, experience, unit, and its own way of counting when it differs from the badge's.
 const B = (id, n, icon, v, ...steps) => ({ id, n, icon, steps: steps.map(([sid, t, d, need, xp, unit, w]) => ({ id: sid, t, d, need, xp, unit, v: w ?? v })) });
+const ranks = p => Object.values(p.up ?? {}).reduce((a, b) => a + b, 0), able = kind => LEGENDS.filter(l => !l.only || l.only.includes(kind)).length;
+const MORE = kind => [B('legends', 'Sea legends', 'legend', p => count(p.legends ?? {}), ['leg1', 'So it is true', 'Meet a sea legend', 1, 200], ['leg3', 'Storyteller', 'Meet 3 sea legends', 3, 500], ['leg6', 'Keeper of tales', 'Meet 6 sea legends', 6, 900], ['legall', 'Nobody will believe you', 'Meet every sea legend', able(kind), 1800]),
+  B('ups', 'Getting better', 'chevrons', ranks, ['up1', 'First step', 'Buy an upgrade', 1, 40], ['up6', 'Well rounded', 'Buy 6 ranks of upgrades', 6, 200], ['up18', 'Finished', 'Buy every upgrade', UPS[kind].length * 3, 1500])];
 const DAILY = () => B('daily', 'Daily challenge', 'rings', p => p.daily.n, ['day1', 'First try', 'Finish a daily challenge', 1, 60], ['day7', 'Habit', 'Finish the challenge on 7 days', 7, 250], ['day30', 'Every tide', 'Finish the challenge on 30 days', 30, 700], ['day100', 'Like the moon', 'Finish the challenge on 100 days', 100, 1500]);
 const SHARK = [
   B('hunter', 'Hunting', 'school', p => p.stats.kills, ['hunt1', 'First hunt', 'Catch your first meal', 1, 50], ['hunt100', 'Hunter', 'Catch 100 animals', 100, 200], ['hunt500', 'Relentless', 'Catch 500 animals', 500, 400], ['hunt2000', 'Terror of the shoals', 'Catch 2,000 animals', 2000, 800], ['hunt6000', 'Force of nature', 'Catch 6,000 animals', 6000, 1500]),
@@ -72,7 +77,23 @@ const shot = (p, n) => Object.values(p.stats.shots).filter(s => s >= n).length, 
   B('time', 'Time at sea', 'glass', p => p.played / 3600, ['hr1', 'Wet hair', 'Spend an hour in the water', 1, 60, 'h'], ['hr5', 'Regular', 'Spend 5 hours in the water', 5, 200, 'h'], ['hr20', 'Salt in the blood', 'Spend 20 hours in the water', 20, 500, 'h'], ['hr60', 'More fish than human', 'Spend 60 hours in the water', 60, 1200, 'h']),
   DAILY(),
 ];
-const SETS = { shark: SHARK, orca: ORCA, sperm: SPERM, diver: DIVER };
+const OCTO = [
+  ...pick('hunter', 'gourmet'),
+  B('hidden', 'Nobody here', 'eyeslit', p => p.stats.hid / 60, ['hid2', 'Now you see me', 'Stay hidden for 2 minutes in all', 2, 60, 'min'], ['hid20', 'Now you don\'t', 'Stay hidden for 20 minutes in all', 20, 200, 'min'], ['hid90', 'Part of the reef', 'Stay hidden for 90 minutes in all', 90, 500, 'min'], ['hid300', 'Only a stone', 'Stay hidden for 5 hours in all', 300, 1200, 'min']),
+  B('crossed', 'On tiptoe', 'tiptoe', p => p.stats.crossed, ['cro1', 'Eight quiet arms', 'Cross open ground past a shark on patrol', 1, 120], ['cro8', 'Sneak thief', 'Do it 8 times', 8, 350], ['cro25', 'Ghost of the sand', 'Do it 25 times', 25, 900]),
+  B('inks', 'Ink', 'inkcloud', p => p.stats.inks, ['ink1', 'Smoke screen', 'Use your ink', 1, 40], ['ink25', 'Short story', 'Use your ink 25 times', 25, 200], ['ink100', 'Novelist', 'Use your ink 100 times', 100, 600]),
+  B('pots', 'Break-in', 'trap', p => p.stats.pots, ['pot1', 'Inside job', 'Rob a crab trap', 1, 100], ['pot10', 'Repeat offender', 'Rob 10 crab traps', 10, 300], ['pot40', 'Bane of the harbour', 'Rob 40 crab traps', 40, 900]),
+  B('homes', 'Home', 'scallop', p => p.stats.homes, ['hom1', 'Welcome mat', 'Furnish a den with shells', 1, 100], ['hom6', 'Interior design', 'Furnish 6 dens', 6, 300], ['hom20', 'Garden city', 'Furnish 20 dens', 20, 900]),
+  B('dens', 'Dens', 'stones', p => p.stats.dens, ['den1', 'Room for one', 'Squeeze into a den', 1, 50], ['den15', 'House guest', 'Squeeze into 15 dens', 15, 200], ['den60', 'Knows every stone', 'Squeeze into 60 dens', 60, 600]),
+  ...pick('slip', 'species', 'regions'),
+  B('depth', 'Depth', 'angler', p => p.stats.deep, ['pdeep30', 'Down the slope', 'Go below 30 m', 30, 75, 'm'], ['pdeep80', 'Blue ground', 'Go below 80 m', 80, 250, 'm'], ['pdeep160', 'As deep as octopuses dare', 'Go below 160 m', 160, 700, 'm']),
+  B('distance', 'Distance', 'turtle', p => p.stats.dist / 1000, ['pkm1', 'Stretching', 'Travel 1 km', 1, 80, 'km'], ['pkm8', 'Sixteen hundred suckers', 'Travel 8 km', 8, 250, 'km'], ['pkm30', 'Restless', 'Travel 30 km', 30, 700, 'km']),
+  ...pick('missions'),
+  B('kin', 'Three hearts', 'octos', p => count(p.stats.lived), ['oct2', 'Cousins', 'Live as 2 different octopuses', 2, 80], ['oct3', 'Three hearts', 'Live as all 3 octopuses', 3, 250]),
+  B('grown', 'Growth', 'growP', p => best(p) * 100, ['grow5', 'Growth spurt', 'Grow by 5%', 5, 80, '%'], ['grow15', 'Broad shoulders', 'Grow by 15%', 15, 200, '%'], ['grown', 'Full grown', 'Grow by 35%', 35, 600, '%']),
+  ...pick('time'), DAILY(),
+];
+const SETS = Object.fromEntries(Object.entries({ shark: SHARK, orca: ORCA, sperm: SPERM, octo: OCTO, diver: DIVER }).map(([k, l]) => [k, [...l.slice(0, -1), ...MORE(k), l.at(-1)]])); // the daily challenge stays last
 const AGE = { 1: [3], 2: [2, 5], 3: [1, 3, 5], 4: [1, 3, 4, 5], 5: [1, 2, 3, 4, 5] };
 export const AGES = [null, 'Bone', 'Slate', 'Amber', 'Black', 'Opal'];
 const LISTS = Object.fromEntries(Object.entries(SETS).map(([k, l]) => [k, l.flatMap(b => b.steps.map((s, i) => Object.assign(s, { b, i, age: AGE[b.steps.length][i] })))]));

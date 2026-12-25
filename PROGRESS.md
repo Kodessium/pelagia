@@ -83,9 +83,34 @@ Each stage is published on its own, only after the owner says so.
   - [x] 28 of 28 regions and three free sea dives without script errors; WebGL 2, low quality, phone upright and on its side, production build from the character page to a saved dive; same frame time as the shark in the same place
   - [x] Old saves, and shark, orca and sperm whale checked again with their missions
   - [x] Found while testing and fixed: running out of air counted a death every frame and lost the mask view; a second dive boat after each death; people of a newly arrived boat stood in the air until its hull was drawn (all characters); only 2 to 4 species over the Mariana Trench and the East Pacific Rise; the flash bleached close pictures; race bubbles covered the mask; phone buttons over the mission text, and outside the screen with the phone on its side (all characters)
-- [ ] 4. Growth from pup to adult with upgrades, scars, sea legends
-- [ ] 5. Octopus: camouflage, ink, crevices
-- [ ] 6. Clips and photos of a good leap, to share
+**Stages 4, 5 and 6 are built together and published in one go. The owner asked for this on 25 December 2026 and has already approved publishing them when everything is done and tested ("fa-le pe toate si dupa ce termini publici"). Tick only what was tested.**
+- [x] 4. Growth from pup to adult with upgrades, scars, sea legends
+  - [x] Growth: a new shark, orca or sperm whale starts as a pup, well under adult size, and grows with its level; speed, bite, prey and rivals follow the size. A character from an older save never shrinks
+  - [x] Upgrades: a point per level, spent on a page of its own; every kind of character has its own list (shark, whales, diver gear, octopus). Points for levels already earned are there from the start
+  - [x] Scars: a bite, a harpoon or a propeller leaves a lasting mark on the skin, drawn on the body, with where and when it happened on the Profile page. Fades slowly, big ones stay
+  - [x] Sea legends: a few named animals, each in its own sea and hour, announced by a rumour first. Hunters fight or outlast them, the diver photographs them, the octopus gets past them. Own page or section, badge, never a real individual's name
+- [x] 5. Octopus
+  - [x] Body with eight arms that move by themselves (footholds on the ground and on walls), crawling and jetting; own view and controls
+  - [x] Camouflage: takes on the colour and roughness of the ground, works better when still; predators lose it. Ink cloud (Q). Dens of stones to squeeze into (hold E), where wounds heal
+  - [x] Missions: rob a crab trap, shells for the den, cross unseen under a patrolling shark, hold still while animals pass, vanish from a hunter, hunt; 69 badge steps; 3 species; daily challenge "Unseen" besides ring race, feast and census; character page, phone buttons, leaderboard kind `octo` with server tests
+  - [x] Seals, sea lions, groupers, lingcod and barracudas hunt it (and nobody else): `for: 'octo'` in `TEMPER`
+  - [x] Found while testing and fixed: began 2 m above the ground; arms and shells wrong inside the den; the vanish mission found no hunter in 8 regions; ring courses that start on the ground could not be laid; a blood cloud around every small catch; bottle-shaped silhouette in the menus; two badge pictures off centre; five characters did not fit the choice page
+- [x] 6. Clips and photos of a good leap, to share
+  - [x] `src/game/reel.js`: filming starts in the race for the surface and is thrown away without a jump; picture at the highest point and the flight are drawn once more from outside (`game.aside()`), never shown on the screen; name, height and place along the lower edge; MP4 where the browser can, otherwise WebM; with sound
+  - [x] Best twelve per character in IndexedDB `pelagia-leaps`, on the Profile page (`src/ui/leaps.js`): play, save, share, delete; removed with the character; "Film my best leaps" in Settings; nothing runs when no leap is on its way
+  - [x] The splash of a leap is a crown and a column instead of a ball of mist
+- [x] 7. Checked together on 25 December 2026: 28 regions with the octopus, old saves, all other characters, phone upright and sideways (simulated), WebGL 2, low quality, production build, daily challenges unchanged for the other characters, 120 server tests; README
+  - [x] Found while testing and fixed: no ground under the octopus in the 4 regions over the deep ocean (it now begins on the nearest coast or atoll, and the Dive page says how far that is; so does any deep spot chosen on the globe); hung in the water in the Canadian Arctic; the skin bumps tore the body into splinters; visitors of the hold-still mission took too long; clips from inside the water in outside views (now always filmed from a camera above the water); leaps cut off at the edges on an upright phone; the diver's start was described as "over deep water"
+
+State of the work, 25 December 2026: all six stages are done, tested and published. Test helpers for them in `src/debug.js`: `octo(region, species)`, `side(d, h, a)`, `film(d, h, a, fov)`, `lp(kind, region, hour)`, `jump(tilt)`, `view(FL.at(-1))`, `legend(...)`, `sweep(['octo'])`.
+
+Design decided for stages 4 to 6 (follow it when resuming):
+- Growth: `p.pup` is set by `create()` for animals only; `grow(p)` runs from the birth size (shark .5, orca .45, sperm .42, octopus .4 of adult length) to 1 at level 10, also between levels. `missions.size(key)` is the one place that gives length. No `pup` in the save = adult, so nobody shrinks. Daily challenges use the adult size and no upgrades, to stay fair
+- Upgrades: `src/data/growth.js`, six per kind, three ranks costing 1, 2 and 3 points; points = level - 1 minus what is spent; `p.up = {id: rank}`. Applied by one `tune()` when a dive starts and after each purchase
+- Scars: `p.scars`, at most 8, made by the hits that take most health (bite, harpoon, propeller, squid); drawn in the skin of the hero body only
+- Legends: `src/data/legends.js`, invented names, each with species, length, region, hours, text; appear as a mission of their own and as a rumour on the Dive page; `p.legends`
+- Octopus: own body class in `src/player/octopus.js` (arms computed on the processor, eight chains with footholds), crawl near the ground, jet with Shift, still = camouflage, Q ink, E squeeze into a crevice; `W.player.hidden` is what predators look at
+- Leaps: recording starts only when the player races for the surface (steep, sprinting, less than 10 m deep) and is thrown away without a jump; picture at the highest point; kept in IndexedDB `pelagia-leaps`, best 12 per character, saved or shared from the Profile page
 
 What was agreed:
 - Only the kind of character is fixed (shark, orca, sperm whale, later diver and octopus). A shark can still change species.
@@ -95,6 +120,8 @@ What was agreed:
 
 ## Not tested yet
 - The balance of the diver (air, how fast certificates come, how strict the stars are) was set by test runs, not by long play
+- The balance of the octopus (how fast it hides, how often it is found, missions), of growth and of the upgrade points was set by test runs, not by long play
+- Clips of leaps in browsers other than Chromium; the share sheet of a real phone
 - The balance of the two whales (breath, duel, pod, how fast levels come) was set by test runs with travel skipped, not by long play
 - The strength of predators and shark hunters was set by test runs, not by long play; it may need tuning
 - Real phones, tablets and gamepads (touch was only simulated in a desktop browser)

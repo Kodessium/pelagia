@@ -20,6 +20,12 @@ export async function loadSeabedTextures(S = 1024) {
   tex.seaA = mk(A, THREE.SRGBColorSpace); tex.seaB = mk(B, THREE.NoColorSpace);
 }
 const UT = { sed: uniform(0, 'int'), hard: uniform(2, 'int'), bio: uniform(4, 'int'), tS: uniform(new THREE.Vector3(1, 1, 1)), tH: uniform(new THREE.Vector3(1, 1, 1)), tB: uniform(new THREE.Vector3(1, 1, 1)), land: uniform(new THREE.Vector3(.2, .26, .12)), snow: uniform(9e3), ripple: uniform(1), pale: uniform(0) };
+/** The colour of the seabed at a point, without its light: an octopus wears it. hard: 0 sand to 1 rock, bio: how overgrown. */
+export function seabedTone(P, N0, hard, bio) {
+  const A = (uv, l) => texture(tex.seaA, uv).depth(l), n1 = texture(tex.noise, P.xz.div(61)).r, n2 = texture(tex.noise, P.xz.div(11.7)).g, us = P.xz.div(2.1), sA = mix(A(us, UT.sed), A(us.mul(.23).add(.4), UT.sed), .12), cS = mix(sA.rgb.mul(UT.tS), vec3(.80, .765, .69).mul(dot(sA.rgb, vec3(.3, .5, .2)).mul(.55).add(.76)), UT.pale).mul(n1.mul(.4).add(.8));
+  const w = pow(abs(N0), vec3(5)), W = w.div(w.x.add(w.y).add(w.z)), k = 1 / 3.4, X = P.zy.mul(k), Y = P.xz.mul(k), Z = P.xy.mul(k), hA = A(X, UT.hard).mul(W.x).add(A(Y, UT.hard).mul(W.y)).add(A(Z, UT.hard).mul(W.z)), bA = A(Y.mul(1.7), UT.bio), spl = texture(tex.noise, P.xz.add(P.yy.mul(.6)).div(5.3)), crust = mix(UT.tB, mix(vec3(.85, .35, .42), vec3(.8, .62, .25), smoothstep(.4, .6, spl.g)), smoothstep(.55, .7, spl.r).mul(.6)), bm = clamp(bio.mul(1.25).mul(smoothstep(.28, .62, n1.mul(.5).add(n2.mul(.5)))), 0, 1);
+  const cH = mix(hA.rgb.mul(UT.tH).mul(A(Y.mul(.17), UT.hard).a.mul(.8).add(.55)), mix(vec3(dot(bA.rgb, vec3(.3, .55, .15))), bA.rgb, .3).mul(crust).mul(2.1), bm), hb = smoothstep(-.12, .12, hard.sub(.5).add(hA.a.sub(sA.a).mul(.35)).add(n2.sub(.5).mul(.3))); return vec4(mix(cS, cH, hb), mix(sA.a, hA.a, hb));
+}
 function seabedMaterial(low) {
   const m = new THREE.MeshBasicNodeMaterial(); m.name = 'seabed'; const mat = varying(attribute('aMat', 'vec4')), gn = varying(attribute('normal', 'vec3'));
   m.positionNode = Fn(() => { const p = positionLocal, w = p.xz.add(positionWorldXZ()).sub(cameraPosition.xz); return vec3(p.x, p.y.sub(dot(w, w).div(2 * 6371000)), p.z); })();
@@ -79,6 +85,8 @@ export class Terrain {
     const c = this.#at(x, z); if (!c) return this.gen.height(x, z); const n = this.n, s = c.size / (n - 1), m = c.mesh.position, P = c.mesh.geometry.attributes.position.array, u = (x - m.x) / s, v = (z - m.z) / s, i = Math.min(u | 0, n - 2), j = Math.min(v | 0, n - 2), a = u - i, b = v - j, k = (j * n + i) * 3 + 1, A = P[k], B = P[k + 3], C = P[k + n * 3], D = P[k + n * 3 + 3];
     if (i + j & 1) return a + b <= 1 ? A + a * (B - A) + b * (C - A) : D + (1 - a) * (C - D) + (1 - b) * (B - D); return b >= a ? A + b * (C - A) + a * (D - C) : A + a * (B - A) + b * (D - B);
   }
+  /** What the ground is made of: 0 sand to 1 rock, and how overgrown it is. */
+  stuff(x, z) { const c = this.#at(x, z); if (!c) return [.5, .3]; const n = this.n, s = c.size / (n - 1), m = c.mesh.position, i = Math.round((x - m.x) / s), j = Math.round((z - m.z) / s), a = c.mesh.geometry.attributes.aMat, k = Math.min(n - 1, j) * n + Math.min(n - 1, i); return [a.getX(k), a.getY(k)]; }
   /** How deep a ball sits in the seabed (0: clear of it). N is the way out: from the nearest triangle, so ledges and walls push sideways. */
   press(x, y, z, r, N) {
     const h = this.surface(x, z), c = this.hot; if (y - h > r * 5 + .6) return 0; if (y < h || !c) { const e = Math.max(.3, r * .6), nx = this.surface(x - e, z) - this.surface(x + e, z), nz = this.surface(x, z - e) - this.surface(x, z + e), l = Math.hypot(nx, 2 * e, nz); N.x = nx / l; N.y = 2 * e / l; N.z = nz / l; return Math.max(0, r - (y - h) * N.y); }

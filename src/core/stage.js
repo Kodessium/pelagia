@@ -72,10 +72,13 @@ export class Stage {
   adapt(dt, depth) { const D = U.down.value, K = U.kd.value, z = Math.max(0, depth), L = (D.x * Math.exp(-K.x * z) * .25 + D.y * Math.exp(-K.y * z) * .5 + D.z * Math.exp(-K.z * z) * .35) * (z > 0 ? .6 : 1) + (this.lampL ?? 0) /* a torch keeps the eye from getting used to the dark */, want = Math.min(26, (z > 0 ? .86 : .62) / Math.pow(Math.max(L, 1e-5) / 1.9, .74)); this.exposure += (want - this.exposure) * (1 - Math.exp(-dt * (z === 0 && want < this.exposure ? 9 : want < this.exposure ? 2.6 : 1.1))); if (this.snap) { this.snap = 0; this.exposure = want; } /* moved by the game, not by swimming */ this.uExp.value = this.exposure;
     // Colour constancy: the eye partly discounts the blue-green cast of the light around it, as a diver's eye does.
     const r = D.x * Math.exp(-K.x * z), g = D.y * Math.exp(-K.y * z), b = D.z * Math.exp(-K.z * z), m = Math.max((r * .3 + g * .5 + b * .2), 1e-6), p = z > 0 ? .30 : 0, w = this.uWB.value, k = 1 - Math.exp(-dt * 1.5), f = v => Math.min(1.9, Math.max(.72, Math.pow(Math.max(v / m, 1e-3), -p))); w.x += (f(r) - w.x) * k; w.y += (f(g) - w.y) * k; w.z += (f(b) - w.z) * k; U.scoto.value = (this.scotoK ?? 1) * Math.min(.085, .0016 / Math.max(L, .0022) * .12) * Math.min(1, z / 30 + (D.y < .1 ? 1 : 0)); }
-  frame(dt) {
+  /** Lets the same turn draw another picture: the passes run once for every count. False when the renderer does not offer it. */
+  again() { const f = this.renderer._nodes?.nodeFrame; f?.update?.(0); return !!f; }
+  frame(dt) { this.draw(); this.#drs(dt); }
+  draw() {
     const c = this.camera; c.updateMatrixWorld(); const e = c.matrixWorld.elements; P.camPos.value.set(e[12], e[13], e[14]); P.right.value.set(e[0], e[1], e[2]); P.up.value.set(e[4], e[5], e[6]); P.fwd.value.set(-e[8], -e[9], -e[10]); const t = Math.tan(c.fov * Math.PI / 360); P.tan.value.set(t * c.aspect, t);
     const s = U.sunDir.value, w = c.position.y < 0 ? U.sunDirW.value : s, a = 92 / this.T.shadow || 1, x = Math.round((c.position.x + P.fwd.value.x * 22) / a) * a, z = Math.round((c.position.z + P.fwd.value.z * 22) / a) * a; sunLight.target.position.set(x, c.position.y - 6, z); sunLight.position.copy(sunLight.target.position).addScaledVector(w, 130); sunLight.target.updateMatrixWorld();
-    this.rp.render(); this.#drs(dt);
+    this.rp.render();
   }
   #drs(dt) { const ms = dt * 1000; if (this.busy) { this.ms = 14; this.hold = 2; return; } if (ms > 200) return; this.ms += (Math.min(ms, 45) - this.ms) * .04; if ((this.hold -= dt) > 0) return; const S = this.scale, hi = Math.min(this.T.scaleMax, Math.max(1, 3840 / this.renderer.domElement.width)); /* never render above 4K */ let n = S; if (this.ms > 21) n = Math.max(.45, S * .88); else if (this.ms < 17.2 && S < hi && (this.tryAt ?? 0) < performance.now()) { n = Math.min(hi, S * 1.1); this.tryAt = performance.now() + 9000; } if (n !== S) { if (n < S) this.tryAt = performance.now() + 25000; this.scale = n; this.pass.setResolutionScale(n); this.hold = 2.5; } else this.hold = .5; }
 }

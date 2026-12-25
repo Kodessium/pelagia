@@ -16,6 +16,11 @@ export const CAST = {
     lead: 'The deepest hunter there is. You live at the surface and eat where no light has ever been.',
     can: [['Deep dives', 'More than 1,000 m down on a single breath, and back up before it runs out.'], ['Giant squid', 'They live below 350 m, they are as long as a bus, and they fight.'], ['Echolocation', 'The loudest animal on Earth: your clicks reach 420 m.'], ['Open ocean', 'Your dives start far from the coast, over deep water.']],
   },
+  octo: {
+    id: 'octo', home: 'mediterranean', n: 'Octopus', many: 'octopuses', tab: 'Octopus', face: 'commonOctopus', pov: 'Octopus eyes', men: 'Poachers', stages: ['Hatchling', 'Juvenile', 'Subadult', 'Adult', 'Old one'], sense: 'Taste', view: 'follow',
+    lead: 'No bones, no shell, no teeth worth naming. You live because nobody can find you.',
+    can: [['Camouflage', 'Hold still and your skin becomes the ground under you. Hunters swim past.'], ['Ink', 'A dark cloud that hides your escape when hiding has failed.'], ['Dens', 'Squeeze under a stone where no jaw can follow, and heal there.'], ['Eight arms', 'Crawl up any wall, open traps, and jet away when you must.']],
+  },
   diver: {
     id: 'diver', home: 'redsea', n: 'Diver', many: 'divers', tab: 'Diver', face: 'diver', pov: 'Through the mask', men: 'Poachers', stages: ['Beginner', 'Regular', 'Experienced', 'Expert', 'Legend'], sense: 'Torch',
     lead: 'You are a guest down here. You bring your own air, and the sea decides how long you may stay.',

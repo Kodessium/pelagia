@@ -9,7 +9,7 @@ export class Touch {
   constructor(game) { this.g = game; this.mine = []; this.cams = []; this.hits = []; this.cool = 0; this.sea = new THREE.Vector3(); }
   /** Everything solid within r of a point, except the seabed. */
   #gather(p, r, L, animals) {
-    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); g.props?.solids(p, r, L); if (animals && g.shark.over && L.length) { if (g.shark.air) { const v = g.shark.over, i = L.findIndex(e => e.v === v); if (i >= 0) L.splice(i, 1); } else g.shark.over = null; } /* a leap that clears a boat */ g.ice?.solids(p, r, L);
+    const g = this.g; L.length = 0; g.flora.solids(p, r, L); g.vessels?.solids(p, r, L); g.props?.solids(p, r, L); g.reef?.dens.solids(p, r, L); if (animals && g.shark.over && L.length) { if (g.shark.air) { const v = g.shark.over, i = L.findIndex(e => e.v === v); if (i >= 0) L.splice(i, 1); } else g.shark.over = null; } /* a leap that clears a boat */ g.ice?.solids(p, r, L);
     if (animals) { const P = g.shark; for (const q of g.fauna.groups) { if (!q.list || q.sleep > 0 || q.sp.L < max(.4, P.L * .14) || q.sp.trans || SOFT.test(q.sp.b)) continue; for (const a of q.list) { if (a.fly || BUSY.test(a.st) || hypot(a.x - p.x, a.y - p.y, a.z - p.z) > a.L * .55 + r) continue; let c = chains.get(q.sp.key); if (!c) { const m = q.batch?.lods.at(-1).g; if (!m) continue; chains.set(q.sp.key, c = chain(m, TUBE)); } const w = a.L ** 3 / (a.L ** 3 + P.L ** 3); L.push({ by: 'animal', a, c, w, reach: a.L * .6, x: a.x, y: a.y, z: a.z }); } } }
     return L;
   }
@@ -51,6 +51,11 @@ export class Touch {
   // ---- cameras
   /** Keeps a camera out of rock, coral, hulls and ice. */
   clear(p, r) { const T = this.g.terrain, L = this.#gather(p, r + .3, this.cams); for (let k = 0; k < 3; k++) { let any = false; for (let i = -1; i < L.length; i++) { const d = i < 0 ? T.press(p.x, p.y, p.z, r, N) : r - L[i].test(p.x, p.y, p.z, N); if (d > .001) { any = true; p.x += N.x * d; p.y += N.y * d; p.z += N.z * d; } } if (!any) return; } }
+  /** The first solid thing straight below a point: how high it is, which way it faces, what it is made of. down: how far to look. */
+  floor(x, y, z, down) {
+    const T = this.g.terrain, h = T.surface(x, z), o = { y: h, n: { x: 0, y: 1, z: 0 }, m: [.5, .3], hit: y - h < down, e: null }; for (const e of this.#gather({ x, y: y - down / 2, z }, down / 2 + .3, this.under ??= [])) { if (hypot(x - e.x, z - e.z) > e.reach + .1) continue; let q = y, d = 1; for (let i = 0; i < 14 && y - q < down && q > o.y; i++) { d = e.test(x, q, z, N); if (d < .012) break; q -= max(d * .85, .012); } if (d < .02 && q > o.y) { o.y = q; o.n = { x: N.x, y: N.y, z: N.z }; o.m = [1, .75]; o.hit = true; o.e = e; } }
+    if (!o.e) { const e = .35, nx = T.surface(x - e, z) - T.surface(x + e, z), nz = T.surface(x, z - e) - T.surface(x, z + e), l = hypot(nx, 2 * e, nz); o.n = { x: nx / l, y: 2 * e / l, z: nz / l }; o.m = T.stuff(x, z); } return o;
+  }
   /** How much of the way from a to b is open water, 0 to 1. */
   reach(a, b, r) { const T = this.g.terrain, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = hypot(dx, dy, dz), n = Math.ceil(l / .45), L = this.#gather({ x: a.x + dx / 2, y: a.y + dy / 2, z: a.z + dz / 2 }, l / 2 + r, this.cams); for (let i = 1; i <= n; i++) { const t = i / n, x = a.x + dx * t, y = a.y + dy * t, z = a.z + dz * t; if (T.press(x, y, z, r, N) > .02) return (i - 1) / n; for (const e of L) if (hypot(x - e.x, y - e.y, z - e.z) < e.reach + r && e.test(x, y, z, N) < r) return (i - 1) / n; } return 1; }
 }

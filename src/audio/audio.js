@@ -7,6 +7,9 @@ export class Audio {
   constructor() { this.vol = .8; this.mix = { amb: 1, fx: 1 }; this.last = {}; this.live = 0; this.beat = 0; this.push = 0; }
   bench(ctx) { this.off = true; this.#build(ctx); } // the same graph on an offline context, for measuring
   unlock() { if (this.c) { this.c.resume(); return; } try { this.#build(); } catch { this.c = null; } }
+  /** What is heard right now as a track, for a clip that is being filmed. */
+  tap() { const c = this.c; if (!c || c.state !== 'running') return null; try { this.out ??= c.createMediaStreamDestination(); this.comp.connect(this.out); return this.out.stream.getAudioTracks()[0].clone(); } catch { return null; } }
+  untap() { if (this.out) try { this.comp.disconnect(this.out); } catch { /* was not connected */ } }
   volume(v) { this.vol = v; if (this.c) this.master.gain.setTargetAtTime(v * v, this.c.currentTime, .05); }
   menu(on) { this.quiet = on; if (!this.c) return; const t = this.c.currentTime; this.world.gain.setTargetAtTime(on ? 0 : 1, t, .5); this.pad.gain.setTargetAtTime(on ? .3 * this.mix.amb : 0, t, on ? 1.4 : .6); }
   levels(m) { Object.assign(this.mix, m); if (this.quiet) this.menu(true); }
@@ -15,7 +18,7 @@ export class Audio {
   #f(type, freq, q, to) { const f = this.c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; if (to) f.connect(to); return f; }
   #loop(buf, to, rate = 1) { const s = this.c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, rnd() * buf.duration * .8); return s; }
   #build(ctx) {
-    const c = this.c = ctx ?? new (window.AudioContext ?? window.webkitAudioContext)(), sr = c.sampleRate, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .22; comp.connect(c.destination); this.master = this.#g(this.vol * this.vol, comp); this.world = this.#g(1, this.master); this.ui = this.#g(.5, this.master);
+    const c = this.c = ctx ?? new (window.AudioContext ?? window.webkitAudioContext)(), sr = c.sampleRate, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .22; comp.connect(c.destination); this.comp = comp; this.master = this.#g(this.vol * this.vol, comp); this.world = this.#g(1, this.master); this.ui = this.#g(.5, this.master);
     this.white = this.#noise(3, d => { for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1; }); this.pink = this.#noise(5, d => { let a = 0, b = 0, e = 0; for (let i = 0; i < d.length; i++) { const w = rnd() * 2 - 1; a = .997 * a + .03 * w; b = .985 * b + .075 * w; e = .95 * e + .15 * w; d[i] = a * 2.2 + b + e * .55 + w * .06; } }); this.brown = this.#noise(7, d => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { a = .9985 * a + .02 * (rnd() * 2 - 1); b += (a - b) * .08; d[i] = b; } });
     // snapping shrimp: thousands of tiny bubble collapses, each a sharp crack with a short ring
     this.crack = this.#noise(8, (d, r) => { for (let n = 0; n < 1500; n++) { const p = rnd() * d.length | 0, a = pow(rnd(), 3) * .4 + .06, f = rr(2400, 8800) * 2 * PI / r, l = rr(.0008, .0035) * r; for (let i = 0; i < l * 5 && p + i < d.length; i++) d[p + i] += a * exp(-i / l) * sin(i * f) * (rnd() * .5 + .75); } });

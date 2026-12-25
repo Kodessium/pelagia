@@ -16,7 +16,7 @@ export class Grab {
   }
   /** Before the shark moves: does the leap bring the open mouth to somebody? Nobody comes to the shark; a leap that falls short misses. */
   seek(real) {
-    const g = this.g, s = g.shark; this.want -= real; if (this.hold || g.dead || s.L < 2 || s.kind === 'sperm') return; const v = s.vel, V0 = v.length(), L = s.L, eager = this.want > 0; this.#jaw(s, J); if (!s.air && !(eager && v.y > 2.6 && V0 > 5 && J.y > s.wave - .25)) return; /* a leap begins when the snout breaks the surface */
+    const g = this.g, s = g.shark; this.want -= real; if (this.hold || g.dead || s.L < 2 || s.kind === 'sperm' || s.kind === 'octo') return; const v = s.vel, V0 = v.length(), L = s.L, eager = this.want > 0; this.#jaw(s, J); if (!s.air && !(eager && v.y > 2.6 && V0 > 5 && J.y > s.wave - .25)) return; /* a leap begins when the snout breaks the surface */
     const near = g.vessels.within(J, 11); let b = null;
     if (!s.air || s.airT < .3) for (const c of near) { // across the boat: the body has to be up level with the person when the mouth gets there, and carry on over the far side
       const dx = c.x - s.pos.x, dz = c.z - s.pos.z, l = hypot(dx, dz) || 1, d = { x: dx / l, z: dz / l }, o = []; if (d.x * s.f.x + d.z * s.f.z < .45 * hypot(s.f.x, s.f.z)) continue; this.#seat(c, d, L, T); for (let a = .28; a < 1.15; a += .04) { const x = (T.x - s.pos.x) / a, y = (T.y - s.pos.y) / a + 4.905 * a, z = (T.z - s.pos.z) / a, n = hypot(x, y, z), k = (x * v.x + y * v.y + z * v.z) / (n * V0); if (eager ? n < V0 * 1.15 + .5 && k > .70 : abs(n - V0) < V0 * .08 && k > .985) o.push({ a, x, y: y - 9.81 * a, z, q: 1 - k + abs(n / V0 - 1) * .4 }); }
